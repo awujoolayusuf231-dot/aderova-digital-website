@@ -1,5 +1,9 @@
+import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
+
+export const runtime = "nodejs";
 
 const leadSchema = z.object({
   name: z.string().trim().min(2).max(100),
@@ -11,39 +15,61 @@ const leadSchema = z.object({
   website: z.string().max(0).optional().default("")
 });
 
+function getClientIp(request: Request) {
+  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  return forwarded || request.headers.get("x-real-ip") || "unknown";
+}
+
 export async function POST(request: Request) {
   try {
+    const contentLength = Number(request.headers.get("content-length") || 0);
+    if (contentLength > 16_000) return NextResponse.json({ error: "The submitted form is too large." }, { status: 413 });
     const body: unknown = await request.json();
     const parsed = leadSchema.safeParse(body);
     if (!parsed.success) return NextResponse.json({ error: "Please check the form fields and try again." }, { status: 400 });
-    if (parsed.data.website) return NextResponse.json({ ok: true });
+    if (parsed.data.website) return NextResponse.json({ ok: true }, { status: 200 });
 
-    // Fail closed until mail delivery is configured; never claim an unpersisted lead was saved.
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!supabaseUrl || !serviceRoleKey) return NextResponse.json({ error: "The enquiry service is being configured. Please try again shortly." }, { status: 503 });
+
+    const supabase = createClient(supabaseUrl, serviceRoleKey, { auth: { autoRefreshToken: false, persistSession: false } });
+    const email = parsed.data.email.toLowerCase();
+    const ipHash = createHash("sha256").update((process.env.LEAD_IP_HASH_SECRET || serviceRoleKey) + ":" + getClientIp(request)).digest("hex");
+    const { data: lead, error: insertError } = await supabase.from("leads").insert({
+      full_name: parsed.data.name, email, company: parsed.data.company || null,
+      service_interest: parsed.data.service ? [parsed.data.service] : [],
+      budget_range: parsed.data.budget || null, message: parsed.data.message,
+      source: "website", source_page: request.headers.get("referer") || null,
+      consent_to_contact: true, consent_at: new Date().toISOString(),
+      metadata: { ip_hash: ipHash, user_agent: request.headers.get("user-agent") || null }
+    }).select("id").single();
+
+    if (insertError || !lead) {
+      console.error("Lead persistence failed:", insertError?.message || "No lead returned");
+      return NextResponse.json({ error: "We could not save your enquiry. Please try again." }, { status: 502 });
+    }
+
     const apiKey = process.env.RESEND_API_KEY;
     const from = process.env.LEADS_FROM_EMAIL;
     const to = process.env.LEADS_TO_EMAIL;
-    if (!apiKey || !from || !to) {
-      return NextResponse.json({ error: "The enquiry service is being configured. Please try again shortly." }, { status: 503 });
+    let notificationSent = false;
+    if (apiKey && from && to) {
+      try {
+        const response = await fetch("https://api.resend.com/emails", {
+          method: "POST", headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            from, to: [to], reply_to: email, subject: "New Aderova website enquiry — " + parsed.data.name,
+            text: ["Lead ID: " + lead.id, "Name: " + parsed.data.name, "Email: " + email,
+              "Company: " + (parsed.data.company || "Not provided"), "Service: " + (parsed.data.service || "Not specified"),
+              "Budget: " + (parsed.data.budget || "Not specified"), "", "Project details:", parsed.data.message].join("\n")
+          }), cache: "no-store"
+        });
+        notificationSent = response.ok;
+        if (!response.ok) console.error("Lead notification delivery failed:", response.status);
+      } catch (error) { console.error("Lead notification request failed:", error); }
     }
-
-    const response = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        from, to: [to], reply_to: parsed.data.email,
-        subject: `New Aderova website enquiry — ${parsed.data.name}`,
-        text: [
-          `Name: ${parsed.data.name}`, `Email: ${parsed.data.email}`,
-          `Company: ${parsed.data.company || "Not provided"}`,
-          `Service: ${parsed.data.service || "Not specified"}`,
-          `Budget: ${parsed.data.budget || "Not specified"}`, "",
-          "Project details:", parsed.data.message
-        ].join("\n")
-      }),
-      cache: "no-store"
-    });
-    if (!response.ok) return NextResponse.json({ error: "We could not deliver your enquiry just now. Please try again." }, { status: 502 });
-    return NextResponse.json({ ok: true }, { status: 201 });
+    return NextResponse.json({ ok: true, leadId: lead.id, notificationSent }, { status: 201 });
   } catch {
     return NextResponse.json({ error: "Invalid request. Please try again." }, { status: 400 });
   }

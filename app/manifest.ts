@@ -6,12 +6,12 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Digital experiences and growth systems for ambitious businesses.",
     start_url: "/",
     display: "standalone",
-    background_color: "#ffffff",
-    theme_color: "#e5232d",
+    background_color: "#FAF9F6",
+    theme_color: "#D91F2A",
     orientation: "portrait",
     icons: [
-      { src: "/icons/icon-192.svg", sizes: "192x192", type: "image/svg+xml" },
-      { src: "/icons/icon-512.svg", sizes: "512x512", type: "image/svg+xml" }
+      { src: "/icons/icon-192.svg", sizes: "192x192", type: "image/svg+xml", purpose: "any" },
+      { src: "/icons/icon-512.svg", sizes: "512x512", type: "image/svg+xml", purpose: "any" }
     ]
   };
 }
