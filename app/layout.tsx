@@ -38,8 +38,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="en">
       <body>
         <PwaRegister />
-        <SiteChrome />
-        <main>{children}</main>
+        <SiteChrome>{children}</SiteChrome>
       </body>
     </html>
   );

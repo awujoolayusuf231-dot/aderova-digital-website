@@ -4,7 +4,7 @@ import { Activity, CalendarDays, FileText, Inbox, LayoutDashboard, LogOut, Messa
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { signOutAdmin } from "@/app/admin/actions";
 import { AderovaLogo } from "@/components/aderova-logo";
-import "./admin.css";
+import "../admin.css";
 
 const navigation = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard, exact: true },
@@ -17,7 +17,7 @@ const navigation = [
   { href: "/admin/settings", label: "Settings", icon: Settings }
 ];
 
-export default async function AdminLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function AdminWorkspaceLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.auth.getClaims();
   const claims = data?.claims as Record<string, unknown> | undefined;
