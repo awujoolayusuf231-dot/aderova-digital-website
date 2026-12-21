@@ -1,4 +1,4 @@
-import { Activity, ArrowUpRight, BriefcaseBusiness, ShoppingCart, Target, Users } from "lucide-react";
+import { ArrowUpRight, BriefcaseBusiness, ShoppingCart, Target, Users } from "lucide-react";
 
 type PulsePayload = {
   source: string;
@@ -8,8 +8,6 @@ type PulsePayload = {
     activeCampaigns: number;
     leads: number;
     paidOrders: number;
-    paidOrderValueByCurrency: Record<string, number>;
-    campaignSpendByCurrency: Record<string, number>;
   };
   updatedAt: string;
 };
@@ -24,13 +22,14 @@ function formatMoney(values: Record<string, number>) {
 }
 
 export async function PulseMetricsShowcase() {
-  const baseOrigin = process.env.VERCEL_URL
-    ? `https://${process.env.VERCEL_URL}`
-    : process.env.NEXT_PUBLIC_SITE_URL || "https://aderova.online";
+  const endpoint = process.env.ADEROVA_PULSE_METRICS_URL;
+  const token = process.env.ADEROVA_PULSE_METRICS_TOKEN;
   let data: PulsePayload | null = null;
   try {
-    const response = await fetch(new URL("/api/pulse-metrics", baseOrigin), {
-      cache: "no-store",
+    if (!endpoint || !token) throw new Error("Pulse metrics integration is not configured.");
+    const response = await fetch(endpoint, {
+      headers: { "x-aderova-site-token": token, Origin: "https://aderova.online", Accept: "application/json" },
+      next: { revalidate: 300 },
       signal: AbortSignal.timeout(12000),
     });
     if (response.ok) data = await response.json() as PulsePayload;
@@ -51,11 +50,7 @@ export async function PulseMetricsShowcase() {
         <article><Target size={17}/><span>New CRM leads</span><strong>{formatNumber(data.metrics.leads)}</strong></article>
         <article><ShoppingCart size={17}/><span>Paid orders</span><strong>{formatNumber(data.metrics.paidOrders)}</strong></article>
       </div>
-      <div className="pulse-public-finance">
-        <div><span>PAID ORDER VALUE</span><strong>{formatMoney(data.metrics.paidOrderValueByCurrency)}</strong></div>
-        <div><span>CAMPAIGN SPEND</span><strong>{formatMoney(data.metrics.campaignSpendByCurrency)}</strong></div>
-      </div>
-      <p className="pulse-public-note">Aggregate operational figures from Aderova Pulse. Financial values are grouped by currency and are not combined. Updated {new Date(data.updatedAt).toLocaleDateString("en", { day: "numeric", month: "short", year: "numeric" })}.</p>
+      <p className="pulse-public-note">Aggregate operational counts from Aderova Pulse. Financial totals and customer details remain private. Updated {new Date(data.updatedAt).toLocaleDateString("en", { day: "numeric", month: "short", year: "numeric" })}.</p>
     </> : <div className="pulse-public-fallback">
       <div className="pulse-public-symbol">P<span>.</span></div>
       <div><p>ONE CONNECTED VIEW</p><h3>Every lead.<br/>Every follow-up.<br/><em>Moving forward.</em></h3><p>Aderova Pulse brings sales activity, customer relationships and campaign performance into one focused workspace.</p></div>
