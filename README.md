@@ -39,6 +39,8 @@ Required production settings:
 - `SUPABASE_SERVICE_ROLE_KEY` (server-only secret; never prefix with `NEXT_PUBLIC_`)
 - `LEAD_IP_HASH_SECRET` (long random secret for privacy-preserving lead abuse controls)
 - `CRON_SECRET` (long random secret for scheduled lead email processing)
+- `OPENAI_API_KEY` (server-only secret for the website AI assistant)
+- `OPENAI_MODEL` (optional; defaults to `gpt-6.3-astra` in the assistant route)
 
 Optional lead email delivery:
 - `RESEND_API_KEY`
