@@ -32,17 +32,25 @@ function getSupabase() {
 export async function GET(request: Request) {
   try {
     const url = new URL(request.url);
-    const serviceId = z.string().uuid().safeParse(url.searchParams.get("serviceId"));
+    const rawServiceId = url.searchParams.get("serviceId");
+    const serviceId = rawServiceId ? z.string().uuid().safeParse(rawServiceId) : null;
     const from = z.string().date().safeParse(url.searchParams.get("from") || new Date().toISOString().slice(0, 10));
     const days = z.coerce.number().int().min(1).max(45).safeParse(url.searchParams.get("days") || "21");
-    if (!serviceId.success || !from.success || !days.success) {
+    if ((serviceId && !serviceId.success) || !from.success || !days.success) {
       return NextResponse.json({ error: "Invalid availability request." }, { status: 400 });
     }
     const supabase = getSupabase();
-    const [{ data: services, error: servicesError }, { data: slots, error: slotsError }] = await Promise.all([
-      supabase.from("booking_services").select("id,name,description,duration_minutes,requires_approval").eq("is_active", true).order("display_order"),
-      supabase.rpc("get_public_booking_slots", { p_service_id: serviceId.data, p_from: from.data, p_days: days.data })
-    ]);
+    const { data: services, error: servicesError } = await supabase
+      .from("booking_services").select("id,name,description,duration_minutes,requires_approval")
+      .eq("is_active", true).order("display_order");
+    if (servicesError) {
+      console.error("Booking services lookup failed:", servicesError.code || "UNKNOWN");
+      return NextResponse.json({ error: "Consultation services are temporarily unavailable." }, { status: 503 });
+    }
+    if (!serviceId) return NextResponse.json({ services: services || [], slots: [] });
+    const { data: slots, error: slotsError } = await supabase.rpc("get_public_booking_slots", {
+      p_service_id: serviceId.data, p_from: from.data, p_days: days.data
+    });
     if (servicesError || slotsError) {
       console.error("Booking availability lookup failed:", servicesError?.code || slotsError?.code || "UNKNOWN");
       return NextResponse.json({ error: "Consultation availability is temporarily unavailable." }, { status: 503 });
