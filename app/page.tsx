@@ -1,11 +1,13 @@
 import Link from "next/link";
-import { ArrowDown, ArrowRight, ArrowUpRight, Check, Code2, LineChart, ShoppingBag, Sparkles, Target, WandSparkles } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUpRight, Check, Code2, LineChart, ShoppingBag, Sparkles, Target, Workflow, Bot } from "lucide-react";
 
 const services = [
   { number: "01", icon: Code2, title: "Websites & digital products", text: "Digital experiences that make your business easier to trust, use and choose." },
   { number: "02", icon: ShoppingBag, title: "E-commerce solutions", text: "Online stores built to turn product interest into confident purchases." },
   { number: "03", icon: Target, title: "Digital marketing & growth", text: "Smarter campaigns that put your offer in front of the people who matter." },
-  { number: "04", icon: LineChart, title: "Search & performance", text: "SEO, analytics and conversion thinking that make every improvement count." }
+  { number: "04", icon: LineChart, title: "Search & performance", text: "SEO, analytics and conversion thinking that make every improvement count." },
+  { number: "05", icon: Workflow, title: "CRM & business systems", text: "Keep leads, clients, projects and follow-ups organised in one connected workspace." },
+  { number: "06", icon: Bot, title: "AI & workflow automation", text: "Reduce repetitive work with practical AI assistants and connected business workflows." }
 ];
 
 export default function HomePage() {
@@ -29,6 +31,18 @@ export default function HomePage() {
     </section>
 
     <section className="border-y border-black/10 bg-[#f7f5f1] py-7"><div className="container flex flex-wrap items-center justify-between gap-5 text-[11px] font-extrabold uppercase tracking-[.17em] text-neutral-500"><span>Strategy that sees the bigger picture</span><span className="text-[#e5232d]">/</span><span>Creative that earns attention</span><span className="text-[#e5232d]">/</span><span>Technology that moves business</span></div></section>
+
+    <section className="container py-20 md:py-28">
+      <div className="grid gap-12 lg:grid-cols-[.85fr_1.15fr] lg:items-center">
+        <div><span className="eyebrow">A clearer way to run your business</span><h2 className="section-title mt-6">Your CRM should create <span className="text-[#e5232d]">momentum.</span></h2><p className="mt-6 max-w-xl text-base leading-8 text-neutral-600">Aderova designs connected business systems that help teams capture enquiries, manage opportunities, organise client work and stay on top of every follow-up.</p><ul className="mt-7 grid gap-3 text-sm text-neutral-600"><li>✓ Lead pipeline and enquiry tracking</li><li>✓ Client, project and task visibility</li><li>✓ Follow-up reminders and reporting</li><li>✓ Workflow automation and AI-ready processes</li></ul><Link href="/services" className="btn btn-red mt-9">Explore CRM & automation <ArrowUpRight size={16}/></Link></div>
+        <div className="crm-preview" aria-label="Illustrative CRM dashboard preview">
+          <div className="crm-preview-top"><div><span>ADEROVA WORKSPACE</span><strong>Business overview</strong></div><span className="crm-preview-live">SAMPLE VIEW</span></div>
+          <div className="crm-preview-stats"><article><span>Open leads</span><strong>128</strong><small>Pipeline overview</small></article><article><span>Active clients</span><strong>34</strong><small>Relationship tracking</small></article><article><span>Follow-ups</span><strong>16</strong><small>Needs attention</small></article></div>
+          <div className="crm-preview-bottom"><div><span>OPPORTUNITY PIPELINE</span><div className="crm-pipeline"><i/><i/><i/><i/></div><div className="crm-pipeline-labels"><span>New</span><span>Contacted</span><span>Proposal</span><span>Won</span></div></div><div className="crm-preview-task"><span>NEXT ACTION</span><strong>Follow up with a new enquiry</strong><small>Keep every opportunity moving.</small></div></div>
+          <p className="crm-preview-note">Illustrative interface — not live customer or CRM records.</p>
+        </div>
+      </div>
+    </section>
 
     <section className="container py-28 md:py-36">
       <div className="grid gap-12 md:grid-cols-[.8fr_1.2fr]"><div><span className="eyebrow">Why Aderova</span><p className="mt-6 max-w-xs text-sm leading-7 text-neutral-500">Your business doesn’t need more digital noise. It needs a clear path from where you are to where you want to be.</p></div><div><h2 className="section-title max-w-[850px]">Good ideas deserve more than a website. They deserve a <span className="text-[#e5232d]">system for growth.</span></h2><p className="mt-8 max-w-2xl text-base leading-8 text-neutral-600">From the first impression to the final conversion, we connect the pieces that shape how customers discover, experience and choose your business.</p><Link href="/about" className="mt-8 inline-flex items-center gap-3 border-b border-[#e5232d] pb-2 text-sm font-bold">Get to know us <ArrowUpRight size={16}/></Link></div></div>
