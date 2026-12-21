@@ -75,3 +75,23 @@ export async function createBookingBlock(formData: FormData) {
   revalidatePath("/admin/appointments");
   revalidatePath("/book");
 }
+
+export async function reviewBookingRequest(formData: FormData) {
+  const appointmentId = String(formData.get("appointmentId") || "").trim();
+  const decision = String(formData.get("decision") || "");
+  const meetingUrl = String(formData.get("meetingUrl") || "").trim();
+  if (!/^[0-9a-f-]{36}$/i.test(appointmentId)) throw new Error("Invalid appointment reference.");
+  if (!["approve", "decline"].includes(decision)) throw new Error("Choose a valid booking decision.");
+  if (meetingUrl) {
+    try {
+      const parsed = new URL(meetingUrl);
+      if (!["https:", "http:"].includes(parsed.protocol) || meetingUrl.length > 1000) throw new Error();
+    } catch { throw new Error("Enter a valid meeting URL."); }
+  }
+  const { supabase } = await bookingAdminContext();
+  const { error } = await supabase.from("appointments")
+    .update({ status: decision === "approve" ? "confirmed" : "cancelled", meeting_url: decision === "approve" ? (meetingUrl || null) : null })
+    .eq("id", appointmentId).eq("status", "requested");
+  if (error) throw new Error(error.message || "Booking request could not be updated.");
+  revalidatePath("/admin/appointments");
+}
