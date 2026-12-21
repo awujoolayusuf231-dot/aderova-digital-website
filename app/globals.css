@@ -227,3 +227,14 @@ button, input, select, textarea { font: inherit; }
 @media(prefers-reduced-motion:reduce) {
  .admin-auth-page *, .admin-auth-page *:before, .admin-auth-page *:after { animation:none!important; transition:none!important; }
 }
+
+.crm-live-card{display:flex;min-height:510px;flex-direction:column;justify-content:space-between;overflow:hidden;background:#171717;color:#fff;text-decoration:none;border:1px solid #292929;transition:transform .25s,border-color .25s}
+.crm-live-card:hover{transform:translateY(-3px);border-color:#e5232d}
+.crm-live-card-top{display:flex;justify-content:space-between;align-items:center;padding:25px 28px;border-bottom:1px solid #ffffff16}
+.crm-live-card-top>div{display:grid;gap:7px}.crm-live-card-top>div span,.crm-live-kicker{font-size:9px;letter-spacing:.18em;font-weight:800;color:#ff777d}.crm-live-card-top>div strong{font-size:16px;letter-spacing:-.04em}
+.crm-live-indicator{display:flex;align-items:center;gap:7px;font-size:8px;letter-spacing:.14em;color:#aaa;font-weight:800}.crm-live-indicator i{width:6px;height:6px;background:#54bd83;border-radius:50%}
+.crm-live-card-body{display:grid;grid-template-columns:.7fr 1.3fr;align-items:center;gap:20px;padding:38px 28px}
+.crm-live-symbol{display:grid;place-items:center;width:clamp(90px,13vw,150px);aspect-ratio:1;border:1px solid #ffffff24;border-radius:50%;font-size:70px;font-weight:900;letter-spacing:-.1em;color:#fff;box-shadow:0 0 0 16px #ffffff06,0 0 0 32px #ffffff04}.crm-live-symbol span{color:#e5232d}
+.crm-live-card-body h3{font-size:clamp(28px,3vw,42px);line-height:.98;letter-spacing:-.065em;margin:14px 0}.crm-live-card-body h3 em{font-style:normal;color:#ff777d}.crm-live-copy{font-size:12px;line-height:1.8;color:#aaa;max-width:330px;margin:0}
+.crm-live-card-footer{display:flex;align-items:center;justify-content:space-between;padding:18px 28px;border-top:1px solid #ffffff20;font-size:11px;font-weight:800;color:#fff}.crm-live-card-footer span:last-child{color:#ff777d;font-size:18px}
+@media(max-width:760px){.crm-live-card{min-height:430px}.crm-live-card-top{padding:20px}.crm-live-card-body{grid-template-columns:1fr;gap:25px;padding:26px 20px}.crm-live-symbol{width:76px;font-size:48px}.crm-live-card-body h3{font-size:34px}.crm-live-card-footer{padding:16px 20px}}
