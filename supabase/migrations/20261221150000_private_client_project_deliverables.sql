@@ -28,7 +28,15 @@ drop policy if exists "Aderova managers can delete project files" on public.proj
 create policy "Aderova managers can delete project files" on public.project_files for delete to authenticated using((select auth.jwt()->'app_metadata'->>'role') in ('owner','admin'));
 revoke all on public.project_files from public,anon;grant select,insert,update,delete on public.project_files to authenticated;
 drop policy if exists "Project members can read deliverables" on storage.objects;
-create policy "Project members can read deliverables" on storage.objects for select to authenticated using(bucket_id='client-deliverables' and exists(select 1 from public.project_files f join public.client_projects p on p.id=f.project_id join public.client_profiles cp on cp.user_id=p.client_user_id where f.storage_path=name and cp.status='active' and (p.client_user_id=(select auth.uid()) and f.visibility='client' or (select auth.jwt()->'app_metadata'->>'role') in ('owner','admin','sales','support'))));
+create policy "Project members can read deliverables" on storage.objects for select to authenticated
+using(bucket_id='client-deliverables' and exists(
+ select 1 from public.project_files f
+ join public.client_projects p on p.id=f.project_id
+ join public.client_profiles cp on cp.user_id=p.client_user_id
+ where f.storage_path=name and cp.status='active'
+ and ((p.client_user_id=(select auth.uid()) and f.visibility='client')
+ or (select auth.jwt()->'app_metadata'->>'role') in ('owner','admin','sales','support'))
+));
 drop policy if exists "Project members can upload deliverables" on storage.objects;
 create policy "Project members can upload deliverables" on storage.objects for insert to authenticated with check(bucket_id='client-deliverables' and (storage.foldername(name))[2]=(select auth.uid())::text and exists(select 1 from public.client_projects p join public.client_profiles cp on cp.user_id=p.client_user_id where p.id=(storage.foldername(name))[1]::uuid and cp.status='active' and (p.client_user_id=(select auth.uid()) or (select auth.jwt()->'app_metadata'->>'role') in ('owner','admin','sales','support'))));
 drop policy if exists "Project members can update own deliverables" on storage.objects;
