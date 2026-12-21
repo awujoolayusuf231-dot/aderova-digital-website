@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@supabase/supabase-js";
+import { executeBookingAssistantTool, type PendingBooking } from "@/lib/assistant-booking-tools";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -155,74 +156,130 @@ export async function POST(request: Request) {
     }));
 
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    const tools = [{
+      functionDeclarations: [
+        {
+          name: "get_consultation_services",
+          description: "List currently active Aderova consultation services.",
+          parameters: { type: "OBJECT", properties: {}, required: [] }
+        },
+        {
+          name: "check_consultation_availability",
+          description: "Check real available consultation slots for a service over the requested date range.",
+          parameters: {
+            type: "OBJECT",
+            properties: {
+              serviceId: { type: "STRING", description: "The service UUID returned by get_consultation_services." },
+              from: { type: "STRING", description: "Start date in YYYY-MM-DD format. Defaults to today." },
+              days: { type: "INTEGER", description: "Number of days to check, from 1 to 30." }
+            },
+            required: ["serviceId"]
+          }
+        },
+        {
+          name: "prepare_consultation_booking",
+          description: "Prepare (but do not create) a consultation booking draft after the visitor chooses a currently available slot.",
+          parameters: {
+            type: "OBJECT",
+            properties: {
+              serviceId: { type: "STRING" },
+              name: { type: "STRING" },
+              email: { type: "STRING" },
+              phone: { type: "STRING" },
+              startsAt: { type: "STRING", description: "Exact ISO timestamp from the availability tool." },
+              timezone: { type: "STRING", description: "IANA timezone from the selected slot, such as Africa/Lagos." },
+              note: { type: "STRING" }
+            },
+            required: ["serviceId", "name", "email", "startsAt", "timezone"]
+          }
+        }
+      ]
+    }];
+
     let response: Response | undefined;
     let result: GeminiError & {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> }; finishReason?: string }>;
+      candidates?: Array<{
+        content?: { role?: string; parts?: Array<Record<string, unknown> & { text?: string }> };
+        finishReason?: string
+      }>;
       promptFeedback?: { blockReason?: string };
     } = {};
+    let answer = "";
+    let pendingBooking: PendingBooking | undefined;
 
-    // One bounded retry for transient throttling or temporary provider capacity errors.
-    for (let attempt = 0; attempt < 2; attempt += 1) {
-      if (attempt > 0) await wait(700);
-
-      response = await fetch(endpoint, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": apiKey
-        },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemInstruction }] },
-          contents,
-          generationConfig: { maxOutputTokens: 900 }
-        }),
-        signal: AbortSignal.timeout(18_000)
-      });
-
-      const responseText = await response.text();
-      try {
-        result = JSON.parse(responseText) as typeof result;
-      } catch {
-        result = {};
+    // Execute at most three read/prepare tool rounds. The booking tool never
+    // writes an appointment; final creation remains behind the visitor's UI confirmation.
+    for (let round = 0; round < 4; round += 1) {
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        if (attempt > 0) await wait(700);
+        response = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemInstruction }] },
+            contents,
+            tools,
+            toolConfig: { functionCallingConfig: { mode: "AUTO" } },
+            generationConfig: { maxOutputTokens: 900 }
+          }),
+          signal: AbortSignal.timeout(18_000)
+        });
+        const responseText = await response.text();
+        try { result = JSON.parse(responseText) as typeof result; } catch { result = {}; }
+        if (response.ok || ![429, 500, 502, 503, 504].includes(response.status) || attempt === 1) break;
       }
 
-      if (response.ok || ![429, 500, 502, 503, 504].includes(response.status) || attempt === 1) {
+      if (!response?.ok) {
+        const status = response?.status || 502;
+        const code = getProviderErrorCode(result);
+        const providerMessage = (result.error?.message || "No provider message").slice(0, 500);
+        console.error("Aderova Gemini provider error:", status, code, providerMessage);
+        if (status === 400 || status === 404) return NextResponse.json({ error: "The assistant model configuration needs attention. Please contact our team." }, { status: 502 });
+        if (status === 401 || status === 403) return NextResponse.json({ error: "The assistant connection is not authorised. Please contact our team." }, { status: 503 });
+        if (status === 429) {
+          const quotaIssue = /quota|billing|resource_exhausted/i.test(code + " " + (result.error?.message || ""));
+          return NextResponse.json({ error: quotaIssue ? "The assistant has reached its current API usage allowance. Please try again later or contact our team." : "The assistant is busy right now. Please try again in a moment." }, { status: 429 });
+        }
+        if (status >= 500) return NextResponse.json({ error: "The assistant service is temporarily unavailable. Please try again shortly." }, { status: 503 });
+        return NextResponse.json({ error: "The assistant could not complete that reply. Please try again or contact our team." }, { status: 502 });
+      }
+
+      const candidate = result.candidates?.[0];
+      const parts = candidate?.content?.parts || [];
+      const functionCalls = parts.filter((part) => typeof part.functionCall === "object" && part.functionCall !== null) as Array<{
+        functionCall: { name?: string; args?: Record<string, unknown> }
+      }>;
+
+      if (functionCalls.length === 0) {
+        answer = parts.map((part) => typeof part.text === "string" ? part.text : "").join("").trim();
         break;
       }
+
+      if (round === 3) {
+        answer = "I can help with that. Please continue by sharing the missing booking details, or use our booking page at https://aderova.online/book.";
+        break;
+      }
+
+      // Preserve Gemini's tool-call turn, then append server-generated function responses.
+      if (candidate?.content) contents.push(candidate.content);
+      const functionResponses: Array<Record<string, unknown>> = [];
+      for (const call of functionCalls) {
+        const functionName = call.functionCall.name || "";
+        try {
+          const executed = await executeBookingAssistantTool(functionName, call.functionCall.args || {});
+          if (executed.pendingBooking) pendingBooking = executed.pendingBooking;
+          functionResponses.push({ functionResponse: { name: functionName, response: executed.result } });
+        } catch (toolError) {
+          functionResponses.push({
+            functionResponse: {
+              name: functionName,
+              response: { error: toolError instanceof Error ? toolError.message : "That booking action could not be completed." }
+            }
+          });
+        }
+      }
+      contents.push({ role: "user", parts: functionResponses });
     }
-
-    if (!response?.ok) {
-      const status = response?.status || 502;
-      const code = getProviderErrorCode(result);
-      // Log only provider metadata, not the prompt, API key, or customer content.
-      const providerMessage = (result.error?.message || "No provider message").slice(0, 500);
-      console.error("Aderova Gemini provider error:", status, code, providerMessage);
-
-      if (status === 400 || status === 404) {
-        return NextResponse.json({ error: "The assistant model configuration needs attention. Please contact our team." }, { status: 502 });
-      }
-      if (status === 401 || status === 403) {
-        return NextResponse.json({ error: "The assistant connection is not authorised. Please contact our team." }, { status: 503 });
-      }
-      if (status === 429) {
-        const quotaIssue = /quota|billing|resource_exhausted/i.test(code + " " + (result.error?.message || ""));
-        return NextResponse.json({
-          error: quotaIssue
-            ? "The assistant has reached its current API usage allowance. Please try again later or contact our team."
-            : "The assistant is busy right now. Please try again in a moment."
-        }, { status: 429 });
-      }
-      if (status >= 500) {
-        return NextResponse.json({ error: "The assistant service is temporarily unavailable. Please try again shortly." }, { status: 503 });
-      }
-      return NextResponse.json({ error: "The assistant could not complete that reply. Please try again or contact our team." }, { status: 502 });
-    }
-
-    const answer = (result.candidates || [])
-      .flatMap((candidate) => candidate.content?.parts || [])
-      .map((part) => part.text || "")
-      .join("")
-      .trim();
 
     if (!answer) {
       const blockReason = result.promptFeedback?.blockReason || result.candidates?.[0]?.finishReason || "EMPTY_RESPONSE";
@@ -230,7 +287,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "The assistant couldn't generate a reply to that message. Please rephrase and try again." }, { status: 502 });
     }
 
-    return NextResponse.json({ answer });
+    return NextResponse.json({ answer, ...(pendingBooking ? { pendingBooking } : {}) });
   } catch (error) {
     console.error("Aderova assistant request failed:", error instanceof Error ? error.name : "UNKNOWN");
     return NextResponse.json({ error: "The assistant is temporarily unavailable. Please try again or use our contact page." }, { status: 503 });
