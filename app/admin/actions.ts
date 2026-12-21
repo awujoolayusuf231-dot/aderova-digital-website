@@ -244,3 +244,74 @@ export async function updateProjectFileApproval(formData: FormData) {
   revalidatePath("/admin/projects");
   revalidatePath("/portal");
 }
+
+
+async function invoiceManagerContext() {
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.auth.getClaims();
+  const claims = data?.claims as Record<string, unknown> | undefined;
+  const metadata = claims?.app_metadata as Record<string, unknown> | undefined;
+  const role = String(metadata?.role || "");
+  if (error || !claims || !["owner", "admin", "sales"].includes(role)) {
+    throw new Error("You are not authorised to manage invoices.");
+  }
+  return { supabase, userId: typeof claims.sub === "string" ? claims.sub : null };
+}
+
+export async function createClientInvoice(formData: FormData) {
+  const clientUserId = String(formData.get("clientUserId") || "").trim();
+  const projectIdValue = String(formData.get("projectId") || "").trim();
+  const invoiceNumber = String(formData.get("invoiceNumber") || "").trim().toUpperCase();
+  const title = String(formData.get("title") || "").trim();
+  const description = String(formData.get("description") || "").trim();
+  const currency = String(formData.get("currency") || "NGN").trim().toUpperCase();
+  const subtotal = Number(formData.get("subtotal"));
+  const taxAmount = Number(formData.get("taxAmount") || 0);
+  const issueDate = String(formData.get("issueDate") || "").trim();
+  const dueDate = String(formData.get("dueDate") || "").trim() || null;
+  const status = String(formData.get("status") || "draft");
+  if (!/^[0-9a-f-]{36}$/i.test(clientUserId)) throw new Error("Choose an active client.");
+  if (projectIdValue && !/^[0-9a-f-]{36}$/i.test(projectIdValue)) throw new Error("Choose a valid project.");
+  if (!/^[A-Z0-9][A-Z0-9/-]{2,39}$/.test(invoiceNumber)) throw new Error("Enter a valid invoice number.");
+  if (title.length < 3 || title.length > 180) throw new Error("Invoice title must be between 3 and 180 characters.");
+  if (description.length > 3000) throw new Error("Invoice description is too long.");
+  if (!/^[A-Z]{3}$/.test(currency)) throw new Error("Enter a valid three-letter currency code.");
+  if (!Number.isFinite(subtotal) || subtotal <= 0 || subtotal > 999999999999) throw new Error("Enter a valid invoice amount.");
+  if (!Number.isFinite(taxAmount) || taxAmount < 0 || taxAmount > 999999999999 || !Number.isInteger(subtotal*100) || !Number.isInteger(taxAmount*100)) throw new Error("Enter valid amounts with no more than two decimal places.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(issueDate) || (dueDate && (!/^\d{4}-\d{2}-\d{2}$/.test(dueDate) || dueDate < issueDate))) throw new Error("Check the invoice and due dates.");
+  if (!["draft", "sent"].includes(status)) throw new Error("Choose draft or sent.");
+  const { supabase, userId } = await invoiceManagerContext();
+  const payload = { client_user_id: clientUserId, project_id: projectIdValue || null, invoice_number: invoiceNumber, title, description: description || null, currency, subtotal, tax_amount: taxAmount, issue_date: issueDate, due_date: dueDate, status, issued_by: userId };
+  const { error } = await supabase.from("client_invoices").insert(payload);
+  if (error) {
+    if (error.code === "23505") throw new Error("That invoice number already exists.");
+    throw new Error(error.message || "Invoice could not be created.");
+  }
+  revalidatePath("/admin/invoices");
+  revalidatePath("/portal");
+}
+
+export async function recordInvoicePayment(formData: FormData) {
+  const invoiceId = String(formData.get("invoiceId") || "").trim();
+  const amountPaid = Number(formData.get("amountPaid"));
+  const paymentMethod = String(formData.get("paymentMethod") || "").trim();
+  const paymentReference = String(formData.get("paymentReference") || "").trim();
+  const paymentNotes = String(formData.get("paymentNotes") || "").trim();
+  if (!/^[0-9a-f-]{36}$/i.test(invoiceId)) throw new Error("Invalid invoice reference.");
+  if (!Number.isFinite(amountPaid) || amountPaid < 0 || !Number.isInteger(amountPaid*100)) throw new Error("Enter a valid paid amount.");
+  if (paymentMethod.length > 80 || paymentReference.length > 160 || paymentNotes.length > 2000) throw new Error("Payment details exceed the allowed length.");
+  const { supabase } = await invoiceManagerContext();
+  const { data: invoice, error: fetchError } = await supabase.from("client_invoices").select("id,total_amount,status").eq("id", invoiceId).maybeSingle();
+  if (fetchError || !invoice) throw new Error("Invoice could not be found.");
+  if (["draft", "void"].includes(invoice.status)) throw new Error("Only issued invoices can receive payment records.");
+  if (amountPaid > Number(invoice.total_amount)) throw new Error("Amount paid cannot exceed the invoice total.");
+  const status = amountPaid === 0 ? "sent" : amountPaid === Number(invoice.total_amount) ? "paid" : "partially_paid";
+  const { error } = await supabase.from("client_invoices").update({
+    amount_paid: amountPaid, status, payment_method: paymentMethod || null,
+    payment_reference: paymentReference || null, payment_notes: paymentNotes || null,
+    paid_at: status === "paid" ? new Date().toISOString() : null
+  }).eq("id", invoiceId);
+  if (error) throw new Error(error.message || "Payment record could not be saved.");
+  revalidatePath("/admin/invoices");
+  revalidatePath("/portal");
+}
