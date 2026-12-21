@@ -13,7 +13,7 @@ function label(value: string) {
 export default async function AdminLeadsPage() {
   const supabase = await createSupabaseServerClient();
   const [{ data: leads, error }, { data: staff }, { data: claimsData }] = await Promise.all([
-    supabase.from("leads").select("id,full_name,email,phone,company,website,country,service_interest,budget_range,message,status,priority,assigned_to,source,created_at").order("created_at", { ascending: false }).limit(100),
+    supabase.from("leads").select("id,full_name,email,phone,company,website,country,service_interest,budget_range,message,status,priority,assigned_to,next_follow_up_date,source,created_at").order("created_at", { ascending: false }).limit(100),
     supabase.from("staff_members").select("user_id,display_name,role").eq("is_active", true).order("display_name"),
     supabase.auth.getClaims()
   ]);
@@ -37,11 +37,12 @@ export default async function AdminLeadsPage() {
                   <label>Status<select name="status" defaultValue={lead.status}>{statuses.map((value) => <option key={value} value={value}>{label(value)}</option>)}</select></label>
                   <label>Priority<select name="priority" defaultValue={lead.priority}>{priorities.map((value) => <option key={value} value={value}>{label(value)}</option>)}</select></label>
                   <label>Assigned to<select name="assignedTo" defaultValue={lead.assigned_to || "unassigned"}><option value="unassigned">Unassigned</option>{(staff || []).map((member) => <option key={member.user_id} value={member.user_id}>{member.display_name} · {member.role}</option>)}</select></label>
+                  <label>Next follow-up date<input type="date" name="nextFollowUpDate" min={new Date().toISOString().slice(0, 10)} defaultValue={lead.next_follow_up_date || ""} /></label>
                   <label>Follow-up note <textarea name="note" rows={2} maxLength={1000} placeholder="Optional internal note (max 1,000 characters)" /></label>
                   <button type="submit" className="admin-lead-save">Save changes</button>
                 </form> : <><span className="admin-status">{label(lead.status)}</span><small>{lead.priority} priority</small></>}
               </td>
-              <td>{new Date(lead.created_at).toLocaleDateString("en", { day: "2-digit", month: "short", year: "numeric" })}</td>
+              <td>{new Date(lead.created_at).toLocaleDateString("en", { day: "2-digit", month: "short", year: "numeric" })}{lead.next_follow_up_date ? <small>Follow up: {new Date(`${lead.next_follow_up_date}T12:00:00`).toLocaleDateString("en", { day: "2-digit", month: "short", year: "numeric" })}</small> : null}</td>
             </tr>
           ))}</tbody></table></div>
         ) : <div className="admin-empty"><strong>No enquiries yet.</strong><p>When a visitor submits the website enquiry form, their details will be listed here.</p></div>}
