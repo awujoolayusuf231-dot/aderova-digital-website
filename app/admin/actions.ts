@@ -315,3 +315,59 @@ export async function recordInvoicePayment(formData: FormData) {
   revalidatePath("/admin/invoices");
   revalidatePath("/portal");
 }
+
+
+async function clientMessagingContext() {
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.auth.getClaims();
+  const claims = data?.claims as Record<string, unknown> | undefined;
+  const metadata = claims?.app_metadata as Record<string, unknown> | undefined;
+  const role = String(metadata?.role || "");
+  if (error || !claims || !["client", "owner", "admin", "sales", "support"].includes(role)) {
+    throw new Error("You are not authorised to use client messaging.");
+  }
+  return { supabase, userId: typeof claims.sub === "string" ? claims.sub : null, role };
+}
+
+export async function createClientConversation(formData: FormData) {
+  const subject = String(formData.get("subject") || "").trim();
+  const projectId = String(formData.get("projectId") || "").trim() || null;
+  if (subject.length < 3 || subject.length > 180) throw new Error("Subject must be between 3 and 180 characters.");
+  if (projectId && !/^[0-9a-f-]{36}$/i.test(projectId)) throw new Error("Choose a valid project.");
+  const { supabase, userId, role } = await clientMessagingContext();
+  if (!userId || role !== "client") throw new Error("Only an active client can start a conversation here.");
+  const { data: conversation, error } = await supabase.from("client_conversations").insert({
+    client_user_id: userId, project_id: projectId, subject
+  }).select("id").single();
+  if (error || !conversation) throw new Error(error?.message || "Conversation could not be created.");
+  revalidatePath("/portal");
+  revalidatePath("/admin/messages");
+}
+
+export async function sendClientMessage(formData: FormData) {
+  const conversationId = String(formData.get("conversationId") || "").trim();
+  const body = String(formData.get("body") || "").trim();
+  if (!/^[0-9a-f-]{36}$/i.test(conversationId)) throw new Error("Invalid conversation reference.");
+  if (body.length < 1 || body.length > 5000) throw new Error("Message must be between 1 and 5,000 characters.");
+  const { supabase, userId, role } = await clientMessagingContext();
+  if (!userId) throw new Error("Sign in again to send a message.");
+  const { error } = await supabase.from("client_messages").insert({
+    conversation_id: conversationId, sender_user_id: userId, sender_role: role, body
+  });
+  if (error) throw new Error(error.message || "Message could not be sent.");
+  revalidatePath("/portal");
+  revalidatePath("/admin/messages");
+}
+
+export async function updateClientConversationStatus(formData: FormData) {
+  const conversationId = String(formData.get("conversationId") || "").trim();
+  const status = String(formData.get("status") || "");
+  if (!/^[0-9a-f-]{36}$/i.test(conversationId)) throw new Error("Invalid conversation reference.");
+  if (!["open", "waiting", "resolved", "closed"].includes(status)) throw new Error("Choose a valid conversation status.");
+  const { supabase, role } = await clientMessagingContext();
+  if (!["owner", "admin", "sales", "support"].includes(role)) throw new Error("Only Aderova staff can update conversation status.");
+  const { error } = await supabase.from("client_conversations").update({ status }).eq("id", conversationId);
+  if (error) throw new Error(error.message || "Conversation status could not be updated.");
+  revalidatePath("/admin/messages");
+  revalidatePath("/portal");
+}
