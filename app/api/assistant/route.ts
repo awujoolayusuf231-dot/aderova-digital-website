@@ -261,7 +261,7 @@ export async function POST(request: Request) {
       }
 
       // Preserve Gemini's tool-call turn, then append server-generated function responses.
-      if (candidate?.content) contents.push(candidate.content);
+      if (candidate?.content) contents.push({ role: "model", parts: candidate.content.parts || [] });
       const functionResponses: Array<Record<string, unknown>> = [];
       for (const call of functionCalls) {
         const functionName = call.functionCall.name || "";
