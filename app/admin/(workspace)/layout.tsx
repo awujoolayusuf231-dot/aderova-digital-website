@@ -5,6 +5,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { signOutAdmin } from "@/app/admin/actions";
 import { AderovaLogo } from "@/components/aderova-logo";
 import { NotificationCenter } from "@/components/notification-center";
+import { AdminMobileNav } from "@/components/admin/admin-mobile-nav";
 import "../admin.css";
 
 const navigation = [
@@ -35,12 +36,14 @@ export default async function AdminWorkspaceLayout({ children }: Readonly<{ chil
   }
   const userId = String(claims.sub || "");
   const email = typeof claims.email === "string" ? claims.email : "Authenticated team member";
+  const visibleNavigation = navigation.filter((item) => item.href !== "/admin/clients" || ["owner", "admin"].includes(String(role)));
+  const mobileItems = visibleNavigation.map(item => ({ href: item.href, label: item.label, icon: item.icon.displayName || item.icon.name, exact: item.exact }));
   const { data: notifications } = await supabase.from("user_notifications").select("id,type,title,body,href,read_at,created_at").eq("recipient_user_id", userId).order("created_at", { ascending: false }).limit(6);
   return <div className="admin-shell">
-    <aside className="admin-sidebar"><Link href="/" className="admin-brand"><AderovaLogo /></Link><div className="admin-side-label">WORKSPACE</div><nav className="admin-nav">{navigation.filter((item) => item.href !== "/admin/clients" || ["owner", "admin"].includes(String(role))).map((item) => { const Icon = item.icon; return <Link key={item.href} href={item.href} className="admin-nav-link"><Icon size={17} /><span>{item.label}</span></Link>; })}</nav>
+    <aside className="admin-sidebar"><Link href="/" className="admin-brand"><AderovaLogo /></Link><div className="admin-side-label">WORKSPACE</div><nav className="admin-nav">{visibleNavigation.map((item) => { const Icon = item.icon; return <Link key={item.href} href={item.href} className="admin-nav-link"><Icon size={17} /><span>{item.label}</span></Link>; })}</nav>
       <div className="admin-sidebar-bottom"><span className="admin-side-label">SIGNED IN AS</span><strong>{email}</strong><span className="admin-role">{String(role).toUpperCase()}</span><form action={signOutAdmin}><button className="admin-signout" type="submit"><LogOut size={16} /> Sign out</button></form></div>
     </aside>
-    <div className="admin-main"><header className="admin-topbar"><div><span className="admin-topbar-label">ADEROVA DIGITAL</span><span className="admin-topbar-divider">/</span><span>Management workspace</span></div><span className="admin-secure"><span /> Secure session</span></header>
+    <div className="admin-main"><header className="admin-topbar"><div className="admin-topbar-left"><AdminMobileNav items={mobileItems} /><div><span className="admin-topbar-label">ADEROVA DIGITAL</span><span className="admin-topbar-divider">/</span><span>Management workspace</span></div></div><span className="admin-secure"><span /> Secure session</span></header>
       <main className="admin-content"><NotificationCenter notifications={notifications || []} />{children}</main>
     </div>
   </div>;
