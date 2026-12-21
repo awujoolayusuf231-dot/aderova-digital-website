@@ -51,7 +51,7 @@ export async function saveBookingAvailability(formData: FormData) {
   if (!Number.isInteger(weekday) || weekday < 0 || weekday > 6) throw new Error("Choose a valid weekday.");
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(startTime) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(endTime) || startTime >= endTime) throw new Error("Choose a valid working-hours range.");
   if (![15, 30, 45, 60, 90, 120].includes(interval)) throw new Error("Choose a valid slot interval.");
-  if (timezone.length < 3 || timezone.length > 80) throw new Error("Enter a valid IANA timezone.");
+  try { new Intl.DateTimeFormat("en-US", { timeZone: timezone }); } catch { throw new Error("Enter a valid IANA timezone."); }
   const { supabase } = await bookingAdminContext();
   const { error } = await supabase.from("booking_availability").upsert({
     weekday, start_time: startTime, end_time: endTime, slot_interval_minutes: interval, timezone, is_active
@@ -61,15 +61,38 @@ export async function saveBookingAvailability(formData: FormData) {
   revalidatePath("/book");
 }
 
+function localDateTimeToIso(value: string, timezone: string) {
+  if (!/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$/.test(value)) throw new Error("Choose a valid blocked time.");
+  const [datePart, timePart] = value.split("T");
+  const [year, month, day] = datePart.split("-").map(Number);
+  const [hour, minute] = timePart.split(":").map(Number);
+  const target = Date.UTC(year, month - 1, day, hour, minute);
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+  }).formatToParts(new Date(target));
+  const get = (type: string) => Number(parts.find((part) => part.type === type)?.value || 0);
+  const represented = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"));
+  return new Date(target - (represented - target)).toISOString();
+}
+
 export async function createBookingBlock(formData: FormData) {
   const startsAt = String(formData.get("startsAt") || "");
   const endsAt = String(formData.get("endsAt") || "");
+  const timezone = String(formData.get("timezone") || "Africa/Lagos").trim();
   const reason = String(formData.get("reason") || "").trim();
-  if (!startsAt || !endsAt || new Date(endsAt) <= new Date(startsAt)) throw new Error("Choose a valid blocked time range.");
+  let startIso: string;
+  let endIso: string;
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: timezone });
+    startIso = localDateTimeToIso(startsAt, timezone);
+    endIso = localDateTimeToIso(endsAt, timezone);
+  } catch { throw new Error("Choose valid dates and an IANA timezone."); }
+  if (new Date(endIso) <= new Date(startIso)) throw new Error("End time must be after the start time.");
   if (reason.length > 300) throw new Error("Reason must be no more than 300 characters.");
   const { supabase, userId } = await bookingAdminContext();
   const { error } = await supabase.from("booking_blocks").insert({
-    starts_at: new Date(startsAt).toISOString(), ends_at: new Date(endsAt).toISOString(), reason: reason || null, created_by: userId
+    starts_at: startIso, ends_at: endIso, reason: reason || null, created_by: userId
   });
   if (error) throw new Error(error.message || "The blocked period could not be saved.");
   revalidatePath("/admin/appointments");
