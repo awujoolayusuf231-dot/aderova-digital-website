@@ -112,3 +112,7 @@ drop trigger if exists client_invoice_insert_notification on public.client_invoi
 create trigger client_invoice_insert_notification after insert on public.client_invoices for each row execute function public.notify_client_invoice_change();
 drop trigger if exists client_invoice_update_notification on public.client_invoices;
 create trigger client_invoice_update_notification after update on public.client_invoices for each row execute function public.notify_client_invoice_change();
+
+-- Users may only change the read timestamp on their own notification rows.
+revoke update on table public.user_notifications from authenticated;
+grant update(read_at) on table public.user_notifications to authenticated;
