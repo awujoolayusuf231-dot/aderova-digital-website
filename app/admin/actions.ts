@@ -21,7 +21,7 @@ export async function updateLead(formData: FormData) {
   const note = String(formData.get("note") || "").trim().slice(0, 1000);
   const followUpValue = String(formData.get("nextFollowUpDate") || "").trim();
   const nextFollowUpDate = followUpValue || null;
-  if (nextFollowUpDate && !/^\\d{4}-\\d{2}-\\d{2}$/.test(nextFollowUpDate)) {
+  if (nextFollowUpDate && !/^\d{4}-\d{2}-\d{2}$/.test(nextFollowUpDate)) {
     throw new Error("Choose a valid follow-up date.");
   }
   if (nextFollowUpDate && nextFollowUpDate < new Date().toISOString().slice(0, 10)) {
