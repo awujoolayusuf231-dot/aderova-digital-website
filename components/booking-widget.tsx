@@ -1,6 +1,7 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
 import { CalendarDays, CheckCircle2, Clock3, LoaderCircle } from "lucide-react";
 
 type Service = { id: string; name: string; description: string | null; duration_minutes: number; requires_approval: boolean };
