@@ -60,3 +60,79 @@ export async function updateLead(formData: FormData) {
   revalidatePath("/admin/leads");
   revalidatePath("/admin/activity");
 }
+
+
+function articleSlug(value: string) {
+  return value.toLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 100);
+}
+
+async function knowledgeEditorContext() {
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.auth.getClaims();
+  const claims = data?.claims as Record<string, unknown> | undefined;
+  const metadata = claims?.app_metadata as Record<string, unknown> | undefined;
+  const role = String(metadata?.role || "");
+  if (error || !claims || !["owner", "admin", "editor"].includes(role)) {
+    throw new Error("You are not authorised to manage knowledge articles.");
+  }
+  return { supabase, claims, role };
+}
+
+export async function saveKnowledgeArticle(formData: FormData) {
+  const id = String(formData.get("articleId") || "").trim();
+  const title = String(formData.get("title") || "").trim();
+  const category = String(formData.get("category") || "").trim();
+  const summary = String(formData.get("summary") || "").trim();
+  const content = String(formData.get("content") || "").trim();
+  const requestedSlug = String(formData.get("slug") || "").trim();
+  const slug = articleSlug(requestedSlug || title);
+  const isPublished = formData.get("isPublished") === "on";
+
+  if (id && !/^[0-9a-f-]{36}$/i.test(id)) throw new Error("Invalid article reference.");
+  if (title.length < 3 || title.length > 160) throw new Error("Title must be between 3 and 160 characters.");
+  if (!category || category.length > 80) throw new Error("Enter a category of no more than 80 characters.");
+  if (!slug || slug.length < 3) throw new Error("Enter a valid article slug.");
+  if (summary.length > 500) throw new Error("Summary must be no more than 500 characters.");
+  if (content.length < 30 || content.length > 50000) throw new Error("Article content must be between 30 and 50,000 characters.");
+
+  const { supabase, claims } = await knowledgeEditorContext();
+  const userId = typeof claims.sub === "string" ? claims.sub : null;
+  const payload = {
+    title, category, slug, summary: summary || null, content,
+    is_published: isPublished,
+    approved_for_ai: false,
+    updated_by: userId
+  };
+
+  const query = id
+    ? supabase.from("knowledge_articles").update(payload).eq("id", id)
+    : supabase.from("knowledge_articles").insert({ ...payload, created_by: userId });
+
+  const { error } = await query;
+  if (error) {
+    if (error.code === "23505") throw new Error("That article slug is already in use. Choose another one.");
+    throw new Error(error.message || "The article could not be saved.");
+  }
+
+  revalidatePath("/admin/knowledge");
+  revalidatePath("/admin/activity");
+}
+
+export async function setKnowledgeAiApproval(formData: FormData) {
+  const id = String(formData.get("articleId") || "").trim();
+  const approved = formData.get("approved") === "true";
+  if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Error("Invalid article reference.");
+
+  const { supabase, claims, role } = await knowledgeEditorContext();
+  if (!["owner", "admin"].includes(role)) {
+    throw new Error("Only the platform owner or an admin can approve AI knowledge.");
+  }
+
+  const userId = typeof claims.sub === "string" ? claims.sub : null;
+  const { error } = await supabase.from("knowledge_articles")
+    .update({ approved_for_ai: approved, updated_by: userId })
+    .eq("id", id);
+
+  if (error) throw new Error(error.message || "AI approval could not be updated.");
+  revalidatePath("/admin/knowledge");
+}
