@@ -1,9 +1,17 @@
 import { NextResponse } from "next/server";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 export const revalidate = 300;
 
 export async function GET(request: Request) {
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.auth.getClaims();
+  const claims = data?.claims as Record<string, unknown> | undefined;
+  const metadata = claims?.app_metadata as Record<string, unknown> | undefined;
+  if (error || !claims) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  if (!["owner", "admin"].includes(String(metadata?.role || ""))) return NextResponse.json({ error: "Forbidden." }, { status: 403 });
+
   const token = process.env.ADEROVA_PULSE_METRICS_TOKEN;
   const endpoint = process.env.ADEROVA_PULSE_METRICS_URL;
   if (!token || !endpoint) {
