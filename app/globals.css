@@ -238,3 +238,7 @@ button, input, select, textarea { font: inherit; }
 .crm-live-card-body h3{font-size:clamp(28px,3vw,42px);line-height:.98;letter-spacing:-.065em;margin:14px 0}.crm-live-card-body h3 em{font-style:normal;color:#ff777d}.crm-live-copy{font-size:12px;line-height:1.8;color:#aaa;max-width:330px;margin:0}
 .crm-live-card-footer{display:flex;align-items:center;justify-content:space-between;padding:18px 28px;border-top:1px solid #ffffff20;font-size:11px;font-weight:800;color:#fff}.crm-live-card-footer span:last-child{color:#ff777d;font-size:18px}
 @media(max-width:760px){.crm-live-card{min-height:430px}.crm-live-card-top{padding:20px}.crm-live-card-body{grid-template-columns:1fr;gap:25px;padding:26px 20px}.crm-live-symbol{width:76px;font-size:48px}.crm-live-card-body h3{font-size:34px}.crm-live-card-footer{padding:16px 20px}}
+
+
+.pulse-public-finance{display:none!important}
+@media(max-width:760px){.pulse-public-card{min-width:0}}
