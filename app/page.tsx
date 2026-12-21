@@ -1,34 +1,45 @@
 import Link from "next/link";
-import { ArrowDown, ArrowRight, ArrowUpRight, Check, Code2, LineChart, ShoppingBag, Sparkles, Target, WandSparkles } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUpRight, Check, Code2, LineChart, ShoppingBag, Sparkles, Target, Workflow, Bot } from "lucide-react";
+import { PulseMetricsShowcase } from "@/components/pulse-metrics-showcase";
 
 const services = [
   { number: "01", icon: Code2, title: "Websites & digital products", text: "Digital experiences that make your business easier to trust, use and choose." },
   { number: "02", icon: ShoppingBag, title: "E-commerce solutions", text: "Online stores built to turn product interest into confident purchases." },
   { number: "03", icon: Target, title: "Digital marketing & growth", text: "Smarter campaigns that put your offer in front of the people who matter." },
-  { number: "04", icon: LineChart, title: "Search & performance", text: "SEO, analytics and conversion thinking that make every improvement count." }
+  { number: "04", icon: LineChart, title: "Search & performance", text: "SEO, analytics and conversion thinking that make every improvement count." },
+  { number: "05", icon: Workflow, title: "CRM & business systems", text: "Keep leads, clients, projects and follow-ups organised in one connected workspace." },
+  { number: "06", icon: Bot, title: "AI & workflow automation", text: "Reduce repetitive work with practical AI assistants and connected business workflows." }
 ];
 
 export default function HomePage() {
   return <>
     <section className="overflow-hidden">
-      <div className="container grid min-h-[690px] items-center gap-12 py-20 md:grid-cols-[1.05fr_.95fr] md:py-24">
-        <div className="relative z-10">
+      <div className="container home-hero grid min-h-[690px] items-center gap-12 py-20 md:grid-cols-[1.05fr_.95fr] md:py-24">
+        <div className="home-hero-copy relative z-10">
           <span className="eyebrow">Digital growth, built with intention</span>
-          <h1 className="display mt-7 max-w-[760px]">Make your next move <span className="text-[#e5232d]">matter.</span></h1>
-          <p className="mt-8 max-w-[530px] text-lg leading-8 text-neutral-600">We help ambitious businesses turn digital complexity into clear experiences, stronger customer connections and measurable growth.</p>
-          <div className="mt-10 flex flex-wrap gap-3"><Link href="/contact" className="btn btn-red">Let’s build something <ArrowUpRight size={17}/></Link><Link href="/services" className="btn btn-outline">Explore our services <ArrowRight size={16}/></Link></div>
-          <div className="mt-16 flex items-center gap-4 text-xs font-semibold text-neutral-500"><span className="grid h-9 w-9 place-items-center rounded-full border border-black/15"><ArrowDown size={15}/></span>Scroll to discover what’s possible</div>
+          <h1 className="display hero-reveal hero-reveal-2 mt-7 max-w-[760px]">Make your next move <span className="text-[#e5232d]">matter.</span></h1>
+          <p className="hero-reveal hero-reveal-3 mt-8 max-w-[530px] text-lg leading-8 text-neutral-600">We help ambitious businesses turn digital complexity into clear experiences, stronger customer connections and measurable growth.</p>
+          <div className="hero-reveal hero-reveal-4 mt-10 flex flex-wrap gap-3"><Link href="/contact" className="btn btn-red">Let’s build something <ArrowUpRight size={17}/></Link><Link href="/services" className="btn btn-outline">Explore our services <ArrowRight size={16}/></Link></div>
+          <div className="hero-reveal hero-reveal-5 mt-16 flex items-center gap-4 text-xs font-semibold text-neutral-500"><span className="grid h-9 w-9 place-items-center rounded-full border border-black/15"><ArrowDown size={15}/></span>Scroll to discover what’s possible</div>
         </div>
-        <div className="hero-art grid-pattern">
-          <div className="absolute left-8 top-8 z-10 max-w-[170px] text-[11px] font-bold uppercase tracking-[.2em] text-white/80">Ideas into impact / 001</div>
-          <div className="hero-orbit">A.</div>
-          <div className="absolute bottom-8 left-8 z-10 max-w-[260px] text-white"><p className="text-[10px] font-bold uppercase tracking-[.2em] text-white/65">The Aderova approach</p><p className="mt-3 text-3xl font-black leading-[1.04] tracking-[-.055em]">Clarity first.<br/>Momentum next.</p></div>
-          <div className="absolute bottom-8 right-8 z-10 text-xs font-bold text-white/70">01 — 04</div>
+        <div className="hero-art hero-art-animated grid-pattern">
+          <div className="hero-art-label absolute left-8 top-8 z-10 max-w-[170px] text-[11px] font-bold uppercase tracking-[.2em] text-white/80">Ideas into impact / 001</div>
+          <div className="hero-orbit"><span>A.</span></div>
+          <div className="hero-art-statement absolute bottom-8 left-8 z-10 max-w-[260px] text-white"><p className="text-[10px] font-bold uppercase tracking-[.2em] text-white/65">The Aderova approach</p><p className="mt-3 text-3xl font-black leading-[1.04] tracking-[-.055em]">Clarity first.<br/>Momentum next.</p></div>
+          <div className="hero-art-index absolute bottom-8 right-8 z-10 text-xs font-bold text-white/70">01 — 04</div>
         </div>
       </div>
     </section>
 
     <section className="border-y border-black/10 bg-[#f7f5f1] py-7"><div className="container flex flex-wrap items-center justify-between gap-5 text-[11px] font-extrabold uppercase tracking-[.17em] text-neutral-500"><span>Strategy that sees the bigger picture</span><span className="text-[#e5232d]">/</span><span>Creative that earns attention</span><span className="text-[#e5232d]">/</span><span>Technology that moves business</span></div></section>
+
+    <section className="container py-20 md:py-28">
+      <div className="grid gap-12 lg:grid-cols-[.85fr_1.15fr] lg:items-center">
+        <div><span className="eyebrow">A clearer way to run your business</span><h2 className="section-title mt-6">Your CRM should create <span className="text-[#e5232d]">momentum.</span></h2><p className="mt-6 max-w-xl text-base leading-8 text-neutral-600">Aderova designs connected business systems that help teams capture enquiries, manage opportunities, organise client work and stay on top of every follow-up.</p><ul className="mt-7 grid gap-3 text-sm text-neutral-600"><li>✓ Lead pipeline and enquiry tracking</li><li>✓ Client, project and task visibility</li><li>✓ Follow-up reminders and reporting</li><li>✓ Workflow automation and AI-ready processes</li></ul><Link href="/services" className="btn btn-red mt-9">Explore CRM & automation <ArrowUpRight size={16}/></Link></div>
+        <PulseMetricsShowcase />
+
+      </div>
+    </section>
 
     <section className="container py-28 md:py-36">
       <div className="grid gap-12 md:grid-cols-[.8fr_1.2fr]"><div><span className="eyebrow">Why Aderova</span><p className="mt-6 max-w-xs text-sm leading-7 text-neutral-500">Your business doesn’t need more digital noise. It needs a clear path from where you are to where you want to be.</p></div><div><h2 className="section-title max-w-[850px]">Good ideas deserve more than a website. They deserve a <span className="text-[#e5232d]">system for growth.</span></h2><p className="mt-8 max-w-2xl text-base leading-8 text-neutral-600">From the first impression to the final conversion, we connect the pieces that shape how customers discover, experience and choose your business.</p><Link href="/about" className="mt-8 inline-flex items-center gap-3 border-b border-[#e5232d] pb-2 text-sm font-bold">Get to know us <ArrowUpRight size={16}/></Link></div></div>

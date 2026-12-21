@@ -3,7 +3,7 @@ import "./globals.css";
 import { SiteChrome } from "@/components/site-chrome";
 import { PwaRegister } from "@/components/pwa-register";
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://aderovadigital.com";
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://aderova.online";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),

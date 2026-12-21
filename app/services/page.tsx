@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowUpRight, Code2, ShoppingCart, Search, Megaphone, Mail, Palette, BarChart3, Workflow } from "lucide-react";
+import { ArrowUpRight, Code2, ShoppingCart, Search, Megaphone, Mail, Palette, BarChart3, Workflow, Bot, UsersRound } from "lucide-react";
 
 export const metadata: Metadata = { title: "Services", description: "Explore Aderova Digital's website, e-commerce, marketing, SEO and digital growth services." };
 const items = [
@@ -11,6 +11,8 @@ const items = [
   { icon: Mail, name: "Email marketing", detail: "Create useful customer journeys that keep your brand relevant beyond the first visit.", points: ["Email campaign strategy", "Klaviyo setup and flows", "Lifecycle and retention optimisation"] },
   { icon: Palette, name: "Brand & creative design", detail: "Give your business a coherent visual language that feels credible and recognisable.", points: ["Brand identity and assets", "Social media creative", "Marketing and campaign design"] },
   { icon: BarChart3, name: "Analytics & conversion", detail: "Understand what customers do, where journeys break and what to improve next.", points: ["Analytics and tracking", "Conversion rate optimisation", "Reporting and insights"] },
+  { icon: UsersRound, name: "CRM & client management systems", detail: "Bring leads, customer relationships, sales activity and service delivery into a more organised workspace.", points: ["CRM setup and customisation", "Lead pipelines and follow-up workflows", "Client portals and reporting"] },
+  { icon: Bot, name: "AI automation & intelligent assistants", detail: "Apply AI where it can remove repetitive work, help teams respond faster and make business processes easier to manage.", points: ["AI assistant and knowledge-base planning", "Lead triage and support workflow automation", "Business process integrations and human review"] },
   { icon: Workflow, name: "Digital consulting & automation", detail: "Connect tools and processes so your team can spend more time on meaningful work.", points: ["Workflow planning", "Business system integrations", "Digital transformation guidance"] }
 ];
 
