@@ -33,11 +33,14 @@ export async function GET(request: Request) {
   try {
     const url = new URL(request.url);
     const rawServiceId = url.searchParams.get("serviceId");
-    const serviceId = rawServiceId ? z.string().uuid().safeParse(rawServiceId) : null;
     const from = z.string().date().safeParse(url.searchParams.get("from") || new Date().toISOString().slice(0, 10));
     const days = z.coerce.number().int().min(1).max(45).safeParse(url.searchParams.get("days") || "21");
-    if ((serviceId && !serviceId.success) || !from.success || !days.success) {
+    if (!from.success || !days.success) {
       return NextResponse.json({ error: "Invalid availability request." }, { status: 400 });
+    }
+    const serviceId = rawServiceId ? z.string().uuid().safeParse(rawServiceId) : null;
+    if (rawServiceId && (!serviceId || !serviceId.success)) {
+      return NextResponse.json({ error: "Invalid consultation service." }, { status: 400 });
     }
     const supabase = getSupabase();
     const { data: services, error: servicesError } = await supabase
