@@ -3,6 +3,7 @@
 International-facing digital growth and technology agency website.
 
 ## Project direction
+- Canonical website domain: **https://aderova.online**
 - Premium charcoal, signature red and warm-white visual identity.
 - Conversion-led copy structured with AIDA and PAS.
 - Responsive, accessible, mobile-first experience.
@@ -26,25 +27,35 @@ The dedicated Supabase project is **Aderova-Digital-Platform** in `eu-west-1`.
 ```bash
 npm install
 npm run dev
-``
+```
 
 ## Environment variables
-Copy `.env.example` to `.env.local` and configure the values from the Supabase project settings.
+Copy `.env.example` to `.env.local` locally. In Vercel, add each variable separately under Project Settings → Environment Variables; never upload or commit the local `.env` file.
 
-Required for lead persistence:
-- `NEXT_PUBLIC_SUPABASE_URL`
-- `SUPABASE_SERVICE_ROLE_KEY` (server-only; never prefix with `NEXT_PUBLIC_`)
+Required production settings:
+- `NEXT_PUBLIC_SITE_URL=https://aderova.online`
+- `NEXT_PUBLIC_SUPABASE_URL=https://kovdlitaixdjvqxzyzlh.supabase.co`
+- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (Supabase publishable key)
+- `SUPABASE_SERVICE_ROLE_KEY` (server-only secret; never prefix with `NEXT_PUBLIC_`)
+- `LEAD_IP_HASH_SECRET` (long random secret for privacy-preserving lead abuse controls)
+- `CRON_SECRET` (long random secret for scheduled lead email processing)
 
-The publishable key is intended only for browser-side Supabase operations when those are introduced. Optional Resend variables enable email notifications after a lead has been safely stored.
+Optional lead email delivery:
+- `RESEND_API_KEY`
+- `LEADS_FROM_EMAIL` (a verified sender on the configured email domain)
+- `LEADS_TO_EMAIL`
 
-Never commit real credentials, tokens, private keys or customer data.
+The publishable key is safe for browser-side use; the service-role key is not. Never send secrets in chat or commit real credentials.
+
+### Supabase Auth URL configuration
+Set the Supabase Auth Site URL to `https://aderova.online` and add `https://aderova.online/auth/callback` to the allowed redirect URLs. Add the matching Vercel preview callback only if preview authentication is required. Configure a production SMTP provider before relying on invitation or sign-in email delivery.
 
 ## Quality checks
 ```bash
 npm run lint
 npm run typecheck
 npm run build
-``
+```
 
 ## Deployment
-Deploy to Vercel only after the public site, admin authentication, backend integrations, AI assistant, PWA, security checks and production build have been verified.
+Deploy to Vercel only after the public site, admin authentication, backend integrations, AI assistant, PWA, security checks and production build have been verified and the owner explicitly approves production deployment.
