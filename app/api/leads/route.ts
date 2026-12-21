@@ -38,11 +38,30 @@ export async function POST(request: Request) {
     const supabase = createClient(supabaseUrl, serviceRoleKey, { auth: { autoRefreshToken: false, persistSession: false } });
     const email = parsed.data.email.toLowerCase();
     const ipHash = createHash("sha256").update((process.env.LEAD_IP_HASH_SECRET || serviceRoleKey) + ":" + getClientIp(request)).digest("hex");
+
+    const { data: allowed, error: rateLimitError } = await supabase.rpc("consume_lead_submission", { p_ip_hash: ipHash });
+    if (rateLimitError) {
+      console.error("Lead rate-limit check failed:", rateLimitError.message);
+      return NextResponse.json({ error: "The enquiry service is temporarily unavailable. Please try again shortly." }, { status: 503 });
+    }
+    if (allowed !== true) {
+      return NextResponse.json(
+        { error: "Too many enquiries have been sent from this connection. Please try again in an hour." },
+        { status: 429, headers: { "Retry-After": "3600" } }
+      );
+    }
+
+    let sourcePage: string | null = null;
+    const referer = request.headers.get("referer");
+    if (referer) {
+      try { sourcePage = new URL(referer).pathname.slice(0, 300) || null; } catch { sourcePage = null; }
+    }
+
     const { data: lead, error: insertError } = await supabase.from("leads").insert({
       full_name: parsed.data.name, email, company: parsed.data.company || null,
       service_interest: parsed.data.service ? [parsed.data.service] : [],
       budget_range: parsed.data.budget || null, message: parsed.data.message,
-      source: "website", source_page: request.headers.get("referer") || null,
+      source: "website", source_page: sourcePage,
       consent_to_contact: true, consent_at: new Date().toISOString(),
       metadata: { ip_hash: ipHash, user_agent: request.headers.get("user-agent") || null }
     }).select("id").single();
