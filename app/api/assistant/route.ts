@@ -35,51 +35,168 @@ ADEROVA PULSE CRM
 Aderova Pulse is the agency's CRM workspace at https://aderovapulse.vercel.app. It is used as a business CRM. Do not imply that public CRM records, customer details, sales totals or pipeline metrics are accessible to this public assistant. For CRM-specific access or support, direct the user to the CRM login/site.
 
 RESPONSE RULES
-Answer questions about Aderova's services, capabilities, website projects, e-commerce, marketing, CRM, automation and how to start working with the agency. For unrelated general questions, you may answer briefly if useful, but steer back to the visitor's business goal when appropriate. Do not provide legal, tax, medical or financial professional advice. Do not ask visitors to send passwords, API keys, card details or sensitive personal data. If uncertain about a company-specific fact, say so and offer to connect them with the team. Keep most answers between 60 and 160 words. `;
+Answer questions about Aderova's services, capabilities, website projects, e-commerce, marketing, CRM, automation and how to start working with the agency. For unrelated general questions, you may answer briefly if useful, but steer back to the visitor's business goal when appropriate. Do not provide legal, tax, medical or financial professional advice. Do not ask visitors to send passwords, API keys, card details or sensitive personal data. If uncertain about a company-specific fact, say so and offer to connect them with the team. Keep most answers between 60 and 160 words.
+`;
+
+type GeminiError = {
+  error?: {
+    code?: number;
+    status?: string;
+    message?: string;
+    details?: Array<{ reason?: string; metadata?: Record<string, string> }>;
+  };
+};
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function getProviderErrorCode(body: GeminiError): string {
+  const error = body.error;
+  const reason = error?.details?.find((detail) => detail.reason)?.reason;
+  return reason || error?.status || "UNKNOWN";
+}
 
 export async function POST(request: Request) {
   try {
     const raw = await request.text();
-    if (raw.length > 24_000) return NextResponse.json({ error: "Please shorten your message and try again." }, { status: 413 });
-    let payload: unknown;
-    try { payload = JSON.parse(raw); } catch { return NextResponse.json({ error: "Invalid message format." }, { status: 400 }); }
-    const parsed = requestSchema.safeParse(payload);
-    if (!parsed.success) return NextResponse.json({ error: "Please send a message of up to 3,000 characters." }, { status: 400 });
+    if (raw.length > 24_000) {
+      return NextResponse.json({ error: "Please shorten your message and try again." }, { status: 413 });
+    }
 
-    const apiKey = process.env.OPENAI_API_KEY;
-    if (!apiKey) return NextResponse.json({ error: "The Aderova assistant is being connected. Please use the contact page for now." }, { status: 503 });
+    let payload: unknown;
+    try {
+      payload = JSON.parse(raw);
+    } catch {
+      return NextResponse.json({ error: "Invalid message format." }, { status: 400 });
+    }
+
+    const parsed = requestSchema.safeParse(payload);
+    if (!parsed.success) {
+      return NextResponse.json({ error: "Please send a message of up to 3,000 characters." }, { status: 400 });
+    }
+
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      console.error("Aderova assistant configuration error: GEMINI_API_KEY is missing.");
+      return NextResponse.json({ error: "The assistant is not configured yet. Please use our contact page." }, { status: 503 });
+    }
 
     let knowledge = "";
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
     if (supabaseUrl && serviceKey) {
-      const supabase = createClient(supabaseUrl, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
-      const { data } = await supabase.from("knowledge_articles").select("title,category,summary,content").eq("is_published", true).eq("approved_for_ai", true).order("updated_at", { ascending: false }).limit(20);
-      knowledge = (data || []).map(article => `[${article.category}] ${article.title}\n${article.summary || ""}\n${article.content}`).join("\n\n").slice(0, 18000);
+      try {
+        const supabase = createClient(supabaseUrl, serviceKey, {
+          auth: { autoRefreshToken: false, persistSession: false }
+        });
+        const { data, error } = await supabase
+          .from("knowledge_articles")
+          .select("title,category,summary,content")
+          .eq("is_published", true)
+          .eq("approved_for_ai", true)
+          .order("updated_at", { ascending: false })
+          .limit(20);
+
+        if (error) {
+          console.error("Aderova assistant knowledge lookup failed:", error.code || "UNKNOWN");
+        } else {
+          knowledge = (data || [])
+            .map((article) => `[${article.category}] ${article.title}\n${article.summary || ""}\n${article.content}`)
+            .join("\n\n")
+            .slice(0, 18_000);
+        }
+      } catch (error) {
+        console.error("Aderova assistant knowledge lookup failed:", error instanceof Error ? error.name : "UNKNOWN");
+      }
     }
 
-    const response = await fetch("https://api.openai.com/v1/responses", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: process.env.OPENAI_MODEL || "gpt-4.1-mini",
-        instructions: agencyKnowledge + (knowledge ? "\n\nOWNER-APPROVED KNOWLEDGE BASE (follow these facts where relevant):\n" + knowledge : ""),
-        input: parsed.data.messages.map(message => ({ role: message.role, content: message.content })),
-        max_output_tokens: 900,
-        store: false
-      }),
-      signal: AbortSignal.timeout(25000)
-    });
-    const result = await response.json();
-    if (!response.ok) {
-      console.error("Aderova assistant provider error:", response.status, result?.error?.code || result?.error?.type || "unknown");
-      return NextResponse.json({ error: response.status === 429 ? "The assistant is receiving too many requests. Please try again shortly." : "The assistant could not complete that reply. Please try again or contact our team." }, { status: response.status === 429 ? 429 : 502 });
+    const model = process.env.GEMINI_MODEL || "gemini-3.8-flash";
+    const systemInstruction = agencyKnowledge + (knowledge
+      ? "\n\nOWNER-APPROVED KNOWLEDGE BASE (follow these facts where relevant):\n" + knowledge
+      : "");
+
+    const contents = parsed.data.messages.map((message) => ({
+      role: message.role === "assistant" ? "model" : "user",
+      parts: [{ text: message.content }]
+    }));
+
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    let response: Response | undefined;
+    let result: GeminiError & {
+      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> }; finishReason?: string }>;
+      promptFeedback?: { blockReason?: string };
+    } = {};
+
+    // One bounded retry for transient throttling or temporary provider capacity errors.
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      if (attempt > 0) await wait(700);
+
+      response = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey
+        },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemInstruction }] },
+          contents,
+          generationConfig: { maxOutputTokens: 900 }
+        }),
+        signal: AbortSignal.timeout(18_000)
+      });
+
+      const responseText = await response.text();
+      try {
+        result = JSON.parse(responseText) as typeof result;
+      } catch {
+        result = {};
+      }
+
+      if (response.ok || ![429, 500, 502, 503, 504].includes(response.status) || attempt === 1) {
+        break;
+      }
     }
-    const answer = typeof result.output_text === "string" ? result.output_text.trim() : "";
-    if (!answer) return NextResponse.json({ error: "The assistant returned an empty response. Please try again." }, { status: 502 });
+
+    if (!response?.ok) {
+      const status = response?.status || 502;
+      const code = getProviderErrorCode(result);
+      console.error("Aderova Gemini provider error:", status, code);
+
+      if (status === 400 || status === 404) {
+        return NextResponse.json({ error: "The assistant model configuration needs attention. Please contact our team." }, { status: 502 });
+      }
+      if (status === 401 || status === 403) {
+        return NextResponse.json({ error: "The assistant connection is not authorised. Please contact our team." }, { status: 503 });
+      }
+      if (status === 429) {
+        const quotaIssue = /quota|billing|resource_exhausted/i.test(code + " " + (result.error?.message || ""));
+        return NextResponse.json({
+          error: quotaIssue
+            ? "The assistant has reached its current API usage allowance. Please try again later or contact our team."
+            : "The assistant is busy right now. Please try again in a moment."
+        }, { status: 429 });
+      }
+      if (status >= 500) {
+        return NextResponse.json({ error: "The assistant service is temporarily unavailable. Please try again shortly." }, { status: 503 });
+      }
+      return NextResponse.json({ error: "The assistant could not complete that reply. Please try again or contact our team." }, { status: 502 });
+    }
+
+    const answer = (result.candidates || [])
+      .flatMap((candidate) => candidate.content?.parts || [])
+      .map((part) => part.text || "")
+      .join("")
+      .trim();
+
+    if (!answer) {
+      const blockReason = result.promptFeedback?.blockReason || result.candidates?.[0]?.finishReason || "EMPTY_RESPONSE";
+      console.error("Aderova Gemini returned no text:", blockReason);
+      return NextResponse.json({ error: "The assistant couldn't generate a reply to that message. Please rephrase and try again." }, { status: 502 });
+    }
+
     return NextResponse.json({ answer });
   } catch (error) {
-    console.error("Aderova assistant request failed:", error instanceof Error ? error.name : "unknown");
-    return NextResponse.json({ error: "The assistant is temporarily unavailable. Please try again or use the contact page." }, { status: 503 });
+    console.error("Aderova assistant request failed:", error instanceof Error ? error.name : "UNKNOWN");
+    return NextResponse.json({ error: "The assistant is temporarily unavailable. Please try again or use our contact page." }, { status: 503 });
   }
 }
