@@ -1,0 +1,77 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+async function bookingAdminContext() {
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.auth.getClaims();
+  const claims = data?.claims as Record<string, unknown> | undefined;
+  const metadata = claims?.app_metadata as Record<string, unknown> | undefined;
+  const role = String(metadata?.role || "");
+  if (error || !claims || !["owner", "admin"].includes(role)) {
+    throw new Error("Only the owner or an admin can configure consultation bookings.");
+  }
+  return { supabase, userId: typeof claims.sub === "string" ? claims.sub : null };
+}
+
+export async function saveBookingService(formData: FormData) {
+  const id = String(formData.get("serviceId") || "").trim();
+  const name = String(formData.get("name") || "").trim();
+  const description = String(formData.get("description") || "").trim();
+  const duration = Number(formData.get("durationMinutes"));
+  const buffer = Number(formData.get("bufferMinutes") || 0);
+  const displayOrder = Number(formData.get("displayOrder") || 0);
+  const requiresApproval = formData.get("requiresApproval") === "on";
+  const isActive = formData.get("isActive") === "on";
+  if (id && !/^[0-9a-f-]{36}$/i.test(id)) throw new Error("Invalid consultation service.");
+  if (name.length < 3 || name.length > 100) throw new Error("Service name must be 3–100 characters.");
+  if (description.length > 500) throw new Error("Description must be no more than 500 characters.");
+  if (!Number.isInteger(duration) || duration < 15 || duration > 240) throw new Error("Duration must be between 15 and 240 minutes.");
+  if (!Number.isInteger(buffer) || buffer < 0 || buffer > 120) throw new Error("Buffer must be between 0 and 120 minutes.");
+  if (!Number.isInteger(displayOrder) || displayOrder < 0 || displayOrder > 1000) throw new Error("Invalid display order.");
+  const { supabase } = await bookingAdminContext();
+  const payload = { name, description: description || null, duration_minutes: duration, buffer_minutes: buffer, requires_approval: requiresApproval, is_active: isActive, display_order: displayOrder };
+  const query = id
+    ? supabase.from("booking_services").update(payload).eq("id", id)
+    : supabase.from("booking_services").insert(payload);
+  const { error } = await query;
+  if (error) throw new Error(error.message || "Consultation service could not be saved.");
+  revalidatePath("/admin/appointments");
+  revalidatePath("/book");
+}
+
+export async function saveBookingAvailability(formData: FormData) {
+  const weekday = Number(formData.get("weekday"));
+  const startTime = String(formData.get("startTime") || "");
+  const endTime = String(formData.get("endTime") || "");
+  const interval = Number(formData.get("slotIntervalMinutes") || 30);
+  const timezone = String(formData.get("timezone") || "Africa/Lagos").trim();
+  const isActive = formData.get("isActive") === "on";
+  if (!Number.isInteger(weekday) || weekday < 0 || weekday > 6) throw new Error("Choose a valid weekday.");
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(startTime) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(endTime) || startTime >= endTime) throw new Error("Choose a valid working-hours range.");
+  if (![15, 30, 45, 60, 90, 120].includes(interval)) throw new Error("Choose a valid slot interval.");
+  if (timezone.length < 3 || timezone.length > 80) throw new Error("Enter a valid IANA timezone.");
+  const { supabase } = await bookingAdminContext();
+  const { error } = await supabase.from("booking_availability").upsert({
+    weekday, start_time: startTime, end_time: endTime, slot_interval_minutes: interval, timezone, is_active
+  }, { onConflict: "weekday" });
+  if (error) throw new Error(error.message || "Availability could not be saved.");
+  revalidatePath("/admin/appointments");
+  revalidatePath("/book");
+}
+
+export async function createBookingBlock(formData: FormData) {
+  const startsAt = String(formData.get("startsAt") || "");
+  const endsAt = String(formData.get("endsAt") || "");
+  const reason = String(formData.get("reason") || "").trim();
+  if (!startsAt || !endsAt || new Date(endsAt) <= new Date(startsAt)) throw new Error("Choose a valid blocked time range.");
+  if (reason.length > 300) throw new Error("Reason must be no more than 300 characters.");
+  const { supabase, userId } = await bookingAdminContext();
+  const { error } = await supabase.from("booking_blocks").insert({
+    starts_at: new Date(startsAt).toISOString(), ends_at: new Date(endsAt).toISOString(), reason: reason || null, created_by: userId
+  });
+  if (error) throw new Error(error.message || "The blocked period could not be saved.");
+  revalidatePath("/admin/appointments");
+  revalidatePath("/book");
+}
