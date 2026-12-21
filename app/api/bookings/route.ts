@@ -14,6 +14,7 @@ const bookingSchema = z.object({
   timezone: z.string().trim().min(1).max(80).default("Africa/Lagos"),
   note: z.string().trim().max(2000).optional().default(""),
   source: z.enum(["website", "assistant"]).default("website"),
+  consent: z.literal(true),
   website: z.string().max(0).optional().default("")
 });
 
@@ -103,18 +104,39 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: conflict ? error.message : "We could not complete your booking. Please try another slot." }, { status: conflict ? 409 : 400 });
     }
     const booking = Array.isArray(data) ? data[0] : data;
+    const confirmed = booking.appointment_status === "confirmed";
+    const startsLabel = new Date(booking.starts_at).toLocaleString("en-GB", {
+      dateStyle: "full", timeStyle: "short", timeZone: parsed.data.timezone
+    });
+    const statusMessage = confirmed
+      ? "Your consultation is confirmed."
+      : "Your consultation request has been received and is awaiting approval.";
+    const resendKey = process.env.RESEND_API_KEY;
+    const sender = process.env.LEADS_FROM_EMAIL;
+    const ownerEmail = process.env.LEADS_TO_EMAIL;
+    if (resendKey && sender) {
+      const sendEmail = async (to: string, subject: string, text: string) => {
+        try {
+          const result = await fetch("https://api.resend.com/emails", {
+            method: "POST",
+            headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
+            body: JSON.stringify({ from: sender, to: [to], subject, text }),
+            signal: AbortSignal.timeout(8_000)
+          });
+          if (!result.ok) console.error("Booking email delivery failed:", result.status);
+        } catch { console.error("Booking email delivery failed: network error"); }
+      };
+      await Promise.all([
+        sendEmail(parsed.data.email.toLowerCase(), confirmed ? "Your Aderova consultation is confirmed" : "We received your Aderova consultation request",
+          `Hello ${parsed.data.name},\n\n${statusMessage}\n\nService: ${booking.service_name}\nDate and time: ${startsLabel} (${parsed.data.timezone})\n\n${confirmed ? "We will share the meeting details with you before the session." : "Our team will review your requested time and contact you with an update."}\n\nAderova Digital\nhttps://aderova.online`),
+        ...(ownerEmail ? [sendEmail(ownerEmail, confirmed ? "New confirmed consultation booking" : "Consultation request needs approval",
+          `Appointment ID: ${booking.appointment_id}\nName: ${parsed.data.name}\nEmail: ${parsed.data.email}\nPhone: ${parsed.data.phone || "Not provided"}\nService: ${booking.service_name}\nDate and time: ${startsLabel} (${parsed.data.timezone})\nStatus: ${booking.appointment_status}\nNotes: ${parsed.data.note || "None"}`)] : [])
+      ]);
+    }
     return NextResponse.json({
       ok: true,
-      appointment: {
-        id: booking.appointment_id,
-        status: booking.appointment_status,
-        startsAt: booking.starts_at,
-        endsAt: booking.ends_at,
-        service: booking.service_name
-      },
-      message: booking.appointment_status === "confirmed"
-        ? "Your consultation is confirmed."
-        : "Your consultation request has been received and is awaiting approval."
+      appointment: { id: booking.appointment_id, status: booking.appointment_status, startsAt: booking.starts_at, endsAt: booking.ends_at, service: booking.service_name },
+      message: statusMessage
     }, { status: 201 });
   } catch {
     return NextResponse.json({ error: "The booking service is temporarily unavailable. Please try again shortly." }, { status: 503 });
