@@ -408,3 +408,49 @@ export async function updateClientAccount(formData: FormData) {
   revalidatePath("/admin/invoices");
   revalidatePath("/portal");
 }
+
+
+export async function inviteClientAccount(formData: FormData) {
+  const email = String(formData.get("email") || "").trim().toLowerCase();
+  const displayName = String(formData.get("displayName") || "").trim();
+  const companyName = String(formData.get("companyName") || "").trim();
+  const phone = String(formData.get("phone") || "").trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) throw new Error("Enter a valid client email address.");
+  if (displayName.length < 2 || displayName.length > 120) throw new Error("Client name must be between 2 and 120 characters.");
+  if (companyName.length > 160 || phone.length > 40) throw new Error("Company name or phone number is too long.");
+
+  await clientAccountManagerContext();
+  const { createClient } = await import("@supabase/supabase-js");
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
+  if (!supabaseUrl || !serviceRoleKey || !siteUrl) throw new Error("Client invitations are not configured. Set the server-only Supabase service role key and public site URL in the deployment environment.");
+  let redirectTo: string;
+  try {
+    const origin = new URL(siteUrl);
+    if (origin.protocol !== "https:" && origin.hostname !== "localhost") throw new Error("Invalid site URL.");
+    redirectTo = new URL("/auth/callback?next=%2Fportal", origin).toString();
+  } catch {
+    throw new Error("The configured public site URL is invalid.");
+  }
+
+  const admin = createClient(supabaseUrl, serviceRoleKey, { auth: { autoRefreshToken: false, persistSession: false } });
+  const { data, error } = await admin.auth.admin.inviteUserByEmail(email, {
+    redirectTo,
+    data: { full_name: displayName, company_name: companyName || null, phone: phone || null }
+  });
+  if (error || !data.user) {
+    if (error?.message.toLowerCase().includes("already") || error?.code === "email_exists") throw new Error("This email already has an account or invitation. Find the existing profile and manage it there.");
+    throw new Error(error?.message || "The invitation could not be created.");
+  }
+
+  const { error: profileError } = await admin.from("client_profiles").upsert({
+    user_id: data.user.id, display_name: displayName, company_name: companyName || null,
+    phone: phone || null, status: "pending"
+  }, { onConflict: "user_id" });
+  if (profileError) throw new Error("The invitation was created, but the client profile could not be saved. Do not resend; reconcile this email in Supabase before retrying.");
+
+  revalidatePath("/admin/clients");
+  revalidatePath("/admin/projects");
+  revalidatePath("/admin/invoices");
+}
