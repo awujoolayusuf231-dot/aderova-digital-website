@@ -11,7 +11,8 @@ const navigation = [
   { href: "/admin/leads", label: "Leads & enquiries", icon: Inbox },
   { href: "/admin/conversations", label: "Conversations", icon: MessageSquare },
   { href: "/admin/proposals", label: "Proposals", icon: FileText },
-  { href: "/admin/appointments", label: "Appointments", icon: CalendarDays },\n  { href: "/admin/knowledge", label: "Knowledge base", icon: BookOpen },
+  { href: "/admin/appointments", label: "Appointments", icon: CalendarDays },
+  { href: "/admin/knowledge", label: "Knowledge base", icon: BookOpen },
   { href: "/admin/team", label: "Team & access", icon: Users },
   { href: "/admin/activity", label: "Activity log", icon: Activity },
   { href: "/admin/settings", label: "Settings", icon: Settings }
