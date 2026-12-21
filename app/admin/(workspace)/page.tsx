@@ -34,7 +34,7 @@ export default async function AdminDashboardPage() {
     supabase.from("staff_members").select("user_id", { count: "exact", head: true }),
     supabase.from("leads").select("id,full_name,email,phone,company,status,service_interest,created_at").order("created_at", { ascending: false }).limit(6),
     supabase.from("leads").select("id,full_name,email,phone,company,status,next_follow_up_date,assigned_to").not("next_follow_up_date", "is", null).order("next_follow_up_date", { ascending: true }).limit(8),
-    fetch(new URL("/api/pulse-metrics", process.env.NEXT_PUBLIC_SITE_URL || "https://aderova.online"), { cache: "no-store", signal: AbortSignal.timeout(14000) }).catch(() => null)
+    fetch(new URL("/api/pulse-metrics", process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : process.env.NEXT_PUBLIC_SITE_URL || "https://aderova.online"), { cache: "no-store", signal: AbortSignal.timeout(14000) }).catch(() => null)
   ]);
 
   let pulse: PulseSummary | null = null;
