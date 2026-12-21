@@ -63,7 +63,7 @@ export function BookingWidget() {
     setSelectedDate("");
     setError("");
     setLoading(true);
-    const from = new Date().toLocaleDateString("en-CA", { timeZone });
+    const from = new Date().toLocaleDateString("en-CA", { timeZone: timezone });
     fetch(`/api/bookings?serviceId=${encodeURIComponent(serviceId)}&from=${from}&days=30`)
       .then(async (response) => {
         const body = await response.json();
