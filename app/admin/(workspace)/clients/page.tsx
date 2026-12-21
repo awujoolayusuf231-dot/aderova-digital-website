@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { updateClientAccount } from "@/app/admin/actions";
 
@@ -5,6 +6,10 @@ export const metadata = { title: "Client accounts" };
 
 export default async function ClientAccountsPage() {
   const supabase = await createSupabaseServerClient();
+  const { data: auth, error: authError } = await supabase.auth.getClaims();
+  const claims = auth?.claims as Record<string, unknown> | undefined;
+  const metadata = claims?.app_metadata as Record<string, unknown> | undefined;
+  if (authError || !claims || !["owner", "admin"].includes(String(metadata?.role || ""))) redirect("/admin");
   const { data: clients, error } = await supabase.from("client_profiles")
     .select("user_id,display_name,company_name,phone,status,created_at,updated_at")
     .order("created_at", { ascending: false }).limit(250);
