@@ -7,8 +7,14 @@ type OutboxEmail = {
   attempts: number;
 };
 
+type SupabaseUpdateQuery = {
+  eq: (column: string, value: string) => PromiseLike<unknown>;
+};
+
 type SupabaseAdmin = {
-  from: (table: string) => any;
+  from: (table: string) => {
+    update: (values: Record<string, string | number | null>) => SupabaseUpdateQuery;
+  };
 };
 
 export async function deliverLeadEmail(supabase: SupabaseAdmin, email: OutboxEmail) {
