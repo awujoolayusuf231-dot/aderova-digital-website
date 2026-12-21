@@ -13,19 +13,19 @@ const services = [
 export default function HomePage() {
   return <>
     <section className="overflow-hidden">
-      <div className="container grid min-h-[690px] items-center gap-12 py-20 md:grid-cols-[1.05fr_.95fr] md:py-24">
+      <div className="container home-hero grid min-h-[690px] items-center gap-12 py-20 md:grid-cols-[1.05fr_.95fr] md:py-24">
         <div className="relative z-10">
           <span className="eyebrow">Digital growth, built with intention</span>
-          <h1 className="display mt-7 max-w-[760px]">Make your next move <span className="text-[#e5232d]">matter.</span></h1>
-          <p className="mt-8 max-w-[530px] text-lg leading-8 text-neutral-600">We help ambitious businesses turn digital complexity into clear experiences, stronger customer connections and measurable growth.</p>
-          <div className="mt-10 flex flex-wrap gap-3"><Link href="/contact" className="btn btn-red">Let’s build something <ArrowUpRight size={17}/></Link><Link href="/services" className="btn btn-outline">Explore our services <ArrowRight size={16}/></Link></div>
-          <div className="mt-16 flex items-center gap-4 text-xs font-semibold text-neutral-500"><span className="grid h-9 w-9 place-items-center rounded-full border border-black/15"><ArrowDown size={15}/></span>Scroll to discover what’s possible</div>
+          <h1 className="display hero-reveal hero-reveal-2 mt-7 max-w-[760px]">Make your next move <span className="text-[#e5232d]">matter.</span></h1>
+          <p className="hero-reveal hero-reveal-3 mt-8 max-w-[530px] text-lg leading-8 text-neutral-600">We help ambitious businesses turn digital complexity into clear experiences, stronger customer connections and measurable growth.</p>
+          <div className="hero-reveal hero-reveal-4 mt-10 flex flex-wrap gap-3"><Link href="/contact" className="btn btn-red">Let’s build something <ArrowUpRight size={17}/></Link><Link href="/services" className="btn btn-outline">Explore our services <ArrowRight size={16}/></Link></div>
+          <div className="hero-reveal hero-reveal-5 mt-16 flex items-center gap-4 text-xs font-semibold text-neutral-500"><span className="grid h-9 w-9 place-items-center rounded-full border border-black/15"><ArrowDown size={15}/></span>Scroll to discover what’s possible</div>
         </div>
-        <div className="hero-art grid-pattern">
-          <div className="absolute left-8 top-8 z-10 max-w-[170px] text-[11px] font-bold uppercase tracking-[.2em] text-white/80">Ideas into impact / 001</div>
-          <div className="hero-orbit">A.</div>
-          <div className="absolute bottom-8 left-8 z-10 max-w-[260px] text-white"><p className="text-[10px] font-bold uppercase tracking-[.2em] text-white/65">The Aderova approach</p><p className="mt-3 text-3xl font-black leading-[1.04] tracking-[-.055em]">Clarity first.<br/>Momentum next.</p></div>
-          <div className="absolute bottom-8 right-8 z-10 text-xs font-bold text-white/70">01 — 04</div>
+        <div className="hero-art hero-art-animated grid-pattern">
+          <div className="hero-art-label absolute left-8 top-8 z-10 max-w-[170px] text-[11px] font-bold uppercase tracking-[.2em] text-white/80">Ideas into impact / 001</div>
+          <div className="hero-orbit"><span>A.</span></div>
+          <div className="hero-art-statement absolute bottom-8 left-8 z-10 max-w-[260px] text-white"><p className="text-[10px] font-bold uppercase tracking-[.2em] text-white/65">The Aderova approach</p><p className="mt-3 text-3xl font-black leading-[1.04] tracking-[-.055em]">Clarity first.<br/>Momentum next.</p></div>
+          <div className="hero-art-index absolute bottom-8 right-8 z-10 text-xs font-bold text-white/70">01 — 04</div>
         </div>
       </div>
     </section>
