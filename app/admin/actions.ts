@@ -19,6 +19,14 @@ export async function updateLead(formData: FormData) {
   const priority = String(formData.get("priority") || "");
   const assigneeValue = String(formData.get("assignedTo") || "");
   const note = String(formData.get("note") || "").trim().slice(0, 1000);
+  const followUpValue = String(formData.get("nextFollowUpDate") || "").trim();
+  const nextFollowUpDate = followUpValue || null;
+  if (nextFollowUpDate && !/^\\d{4}-\\d{2}-\\d{2}$/.test(nextFollowUpDate)) {
+    throw new Error("Choose a valid follow-up date.");
+  }
+  if (nextFollowUpDate && nextFollowUpDate < new Date().toISOString().slice(0, 10)) {
+    throw new Error("Follow-up date cannot be in the past.");
+  }
 
   if (!/^[0-9a-f-]{36}$/i.test(leadId)) {
     throw new Error("Invalid lead reference.");
@@ -49,7 +57,8 @@ export async function updateLead(formData: FormData) {
     p_status: status,
     p_priority: priority,
     p_assigned_to: assignedTo,
-    p_note: note || null
+    p_note: note || null,
+    p_next_follow_up_date: nextFollowUpDate
   });
 
   if (error) {
