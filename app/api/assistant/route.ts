@@ -128,7 +128,7 @@ export async function POST(request: Request) {
     }
     const systemInstruction = agencyKnowledge + (knowledge
       ? "\n\nOWNER-APPROVED KNOWLEDGE BASE (follow these facts where relevant):\n" + knowledge
-      : "");
+      : "") + `\n\nLIVE CONSULTATION BOOKING CAPABILITIES\nYou can use the provided tools to list active consultation services and check live available slots. When a visitor wants to book, collect their service, full name, email, preferred slot and timezone (phone and notes are optional). Check availability before preparing a booking. Use prepare_consultation_booking only when you have all required details and the visitor has chosen a slot. This tool only prepares a draft. Clearly tell the visitor that nothing is booked until they review the booking card and press its Confirm booking button. Never claim a booking is confirmed merely because a draft was prepared. Never invent service names or available times. If the visitor asks about rescheduling or cancelling, explain that the team must assist via https://aderova.online/contact for now.`;
 
     // Gemini requires a user turn to start the conversation and a user turn to
     // end each generateContent request. Merge adjacent turns with the same role
