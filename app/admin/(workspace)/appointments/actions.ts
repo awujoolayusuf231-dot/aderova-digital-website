@@ -55,7 +55,7 @@ export async function saveBookingAvailability(formData: FormData) {
   try { new Intl.DateTimeFormat("en-US", { timeZone: timezone }); } catch { throw new Error("Enter a valid IANA timezone."); }
   const { supabase } = await bookingAdminContext();
   const { error } = await supabase.from("booking_availability").upsert({
-    weekday, start_time: startTime, end_time: endTime, slot_interval_minutes: interval, timezone, is_active
+    weekday, start_time: startTime, end_time: endTime, slot_interval_minutes: interval, timezone, is_active: isActive
   }, { onConflict: "weekday" });
   if (error) throw new Error(error.message || "Availability could not be saved.");
   revalidatePath("/admin/appointments");
