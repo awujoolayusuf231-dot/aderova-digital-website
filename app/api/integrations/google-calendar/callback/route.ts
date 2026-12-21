@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { encryptCalendarRefreshToken } from "@/lib/google-calendar";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 
@@ -22,6 +23,11 @@ export async function GET(request: Request) {
   };
 
   if (!expectedState || !receivedState || expectedState !== receivedState) return finish("state_error");
+  const sessionClient = await createSupabaseServerClient();
+  const { data: sessionData, error: sessionError } = await sessionClient.auth.getClaims();
+  const claims = sessionData?.claims as Record<string, unknown> | undefined;
+  const metadata = claims?.app_metadata as Record<string, unknown> | undefined;
+  if (sessionError || !claims || !["owner", "admin"].includes(String(metadata?.role || ""))) return finish("unauthorized");
   if (providerError || !code) return finish("cancelled");
 
   const clientId = process.env.GOOGLE_CALENDAR_CLIENT_ID;
