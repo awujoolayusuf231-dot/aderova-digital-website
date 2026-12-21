@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 
 function getAdminClient() {
@@ -93,10 +93,12 @@ export async function syncConfirmedAppointment(appointmentId: string) {
     const guestName = appointment.guest_name || lead?.full_name || "Client";
     const calendarId = process.env.GOOGLE_CALENDAR_ID || "primary";
     const calendarUrl = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events?sendUpdates=all`;
+    const deterministicEventId = createHash("sha256").update("aderova-appointment:" + appointmentId).digest("hex").slice(0, 32);
     const eventResponse = await fetch(calendarUrl, {
       method: "POST",
       headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
       body: JSON.stringify({
+        id: deterministicEventId,
         summary: `Aderova consultation: ${appointment.title}`,
         description: [
           `Client: ${guestName}`,
@@ -111,8 +113,17 @@ export async function syncConfirmedAppointment(appointmentId: string) {
       }),
       signal: AbortSignal.timeout(12_000)
     });
-    const event = await eventResponse.json() as { id?: string; htmlLink?: string; error?: { message?: string } };
-    if (!eventResponse.ok || !event.id) {
+    let event = await eventResponse.json() as { id?: string; htmlLink?: string; error?: { message?: string } };
+    if (eventResponse.status === 409) {
+      // Deterministic Google event IDs make retries idempotent if a prior request
+      // created the event but the database update did not complete.
+      const existingResponse = await fetch(`${calendarUrl.split("?")[0]}/${deterministicEventId}`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        signal: AbortSignal.timeout(8_000)
+      });
+      if (existingResponse.ok) event = await existingResponse.json() as typeof event;
+    }
+    if ((!eventResponse.ok && eventResponse.status !== 409) || !event.id) {
       console.error("Google Calendar event creation failed:", eventResponse.status, event.error?.message || "Unknown error");
       throw new Error("Google Calendar could not create the appointment event.");
     }
