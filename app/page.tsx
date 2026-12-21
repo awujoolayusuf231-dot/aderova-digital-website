@@ -14,7 +14,7 @@ export default function HomePage() {
   return <>
     <section className="overflow-hidden">
       <div className="container home-hero grid min-h-[690px] items-center gap-12 py-20 md:grid-cols-[1.05fr_.95fr] md:py-24">
-        <div className="relative z-10">
+        <div className="home-hero-copy relative z-10">
           <span className="eyebrow">Digital growth, built with intention</span>
           <h1 className="display hero-reveal hero-reveal-2 mt-7 max-w-[760px]">Make your next move <span className="text-[#e5232d]">matter.</span></h1>
           <p className="hero-reveal hero-reveal-3 mt-8 max-w-[530px] text-lg leading-8 text-neutral-600">We help ambitious businesses turn digital complexity into clear experiences, stronger customer connections and measurable growth.</p>
