@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight, CalendarDays, FileText, Inbox, MessageSquare, Users } from "lucide-react";
+import { Activity, ArrowUpRight, CalendarDays, FileText, Inbox, MessageSquare, Users } from "lucide-react";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Dashboard" };
