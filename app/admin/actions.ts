@@ -228,7 +228,13 @@ export async function updateProjectFileApproval(formData: FormData) {
   const note = String(formData.get("clientNote") || "").trim().slice(0, 2000);
   if (!/^[0-9a-f-]{36}$/i.test(fileId)) throw new Error("Invalid file reference.");
   if (!["shared", "approved", "revision_requested"].includes(approvalStatus)) throw new Error("Choose a valid file review status.");
-  const { supabase } = await projectManagerContext();
+  const supabase = await createSupabaseServerClient();
+  const { data, error: claimsError } = await supabase.auth.getClaims();
+  const claims = data?.claims as Record<string, unknown> | undefined;
+  const metadata = claims?.app_metadata as Record<string, unknown> | undefined;
+  if (claimsError || !claims || !["owner", "admin", "sales", "support"].includes(String(metadata?.role || ""))) {
+    throw new Error("You are not authorised to review project files.");
+  }
   const { error } = await supabase.from("project_files").update({
     approval_status: approvalStatus,
     client_note: note || null,
