@@ -220,3 +220,21 @@ export async function updateProjectMilestone(formData: FormData) {
   revalidatePath("/admin/projects");
   revalidatePath("/portal");
 }
+
+
+export async function updateProjectFileApproval(formData: FormData) {
+  const fileId = String(formData.get("fileId") || "").trim();
+  const approvalStatus = String(formData.get("approvalStatus") || "");
+  const note = String(formData.get("clientNote") || "").trim().slice(0, 2000);
+  if (!/^[0-9a-f-]{36}$/i.test(fileId)) throw new Error("Invalid file reference.");
+  if (!["shared", "approved", "revision_requested"].includes(approvalStatus)) throw new Error("Choose a valid file review status.");
+  const { supabase } = await projectManagerContext();
+  const { error } = await supabase.from("project_files").update({
+    approval_status: approvalStatus,
+    client_note: note || null,
+    visibility: "client"
+  }).eq("id", fileId);
+  if (error) throw new Error(error.message || "File review could not be saved.");
+  revalidatePath("/admin/projects");
+  revalidatePath("/portal");
+}
