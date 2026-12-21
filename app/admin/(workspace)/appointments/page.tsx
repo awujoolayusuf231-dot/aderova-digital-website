@@ -57,7 +57,7 @@ export default async function AppointmentsPage() {
       <form action={createBookingBlock} style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))" }}>
         <label style={{ fontSize: 12 }}>Starts<input name="startsAt" type="datetime-local" required className="admin-input"/></label>
         <label style={{ fontSize: 12 }}>Ends<input name="endsAt" type="datetime-local" required className="admin-input"/></label>
-        <label style={{ fontSize: 12 }}>Reason<input name="reason" maxLength={300} placeholder="Optional" className="admin-input"/></label>
+        <label style={{ fontSize: 12 }}>Timezone<input name="timezone" defaultValue="Africa/Lagos" required maxLength={80} className="admin-input"/></label><label style={{ fontSize: 12 }}>Reason<input name="reason" maxLength={300} placeholder="Optional" className="admin-input"/></label>
         <button type="submit" className="admin-button-primary">Block this period</button>
       </form>
       {!!blocks?.length && <div style={{ marginTop: 16, display: "grid", gap: 8 }}>{blocks.map((block)=><div key={block.id} style={{ fontSize: 12, color: "#737373" }}>{new Date(block.starts_at).toLocaleString()} – {new Date(block.ends_at).toLocaleString()} {block.reason ? `· ${block.reason}` : ""}</div>)}</div>}
