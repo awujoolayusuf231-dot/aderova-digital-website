@@ -1,9 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
-import { SiteHeader } from "@/components/site-header";
-import { SiteFooter } from "@/components/site-footer";
+import { SiteChrome } from "@/components/site-chrome";
 import { PwaRegister } from "@/components/pwa-register";
-import { ChatLauncher } from "@/components/chat-launcher";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://aderovadigital.com";
 
@@ -40,10 +38,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="en">
       <body>
         <PwaRegister />
-        <SiteHeader />
+        <SiteChrome />
         <main>{children}</main>
-        <SiteFooter />
-        <ChatLauncher />
       </body>
     </html>
   );
