@@ -62,7 +62,7 @@ export async function saveBookingAvailability(formData: FormData) {
 }
 
 function localDateTimeToIso(value: string, timezone: string) {
-  if (!/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$/.test(value)) throw new Error("Choose a valid blocked time.");
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) throw new Error("Choose a valid blocked time.");
   const [datePart, timePart] = value.split("T");
   const [year, month, day] = datePart.split("-").map(Number);
   const [hour, minute] = timePart.split(":").map(Number);
@@ -108,13 +108,76 @@ export async function reviewBookingRequest(formData: FormData) {
   if (meetingUrl) {
     try {
       const parsed = new URL(meetingUrl);
-      if (!["https:", "http:"].includes(parsed.protocol) || meetingUrl.length > 1000) throw new Error();
-    } catch { throw new Error("Enter a valid meeting URL."); }
+      if (parsed.protocol !== "https:" || meetingUrl.length > 1000) throw new Error();
+    } catch { throw new Error("Enter a valid HTTPS meeting URL."); }
   }
+
   const { supabase } = await bookingAdminContext();
-  const { error } = await supabase.from("appointments")
-    .update({ status: decision === "approve" ? "confirmed" : "cancelled", meeting_url: decision === "approve" ? (meetingUrl || null) : null })
-    .eq("id", appointmentId).eq("status", "requested");
+  const { data: appointment, error } = await supabase.from("appointments")
+    .update({
+      status: decision === "approve" ? "confirmed" : "cancelled",
+      meeting_url: decision === "approve" ? (meetingUrl || null) : null
+    })
+    .eq("id", appointmentId)
+    .eq("status", "requested")
+    .select("id,guest_name,guest_email,title,starts_at,timezone,meeting_url,status")
+    .maybeSingle();
+
   if (error) throw new Error(error.message || "Booking request could not be updated.");
+  if (!appointment) throw new Error("This booking request has already been reviewed or no longer exists.");
+
+  // Notify the visitor only after the database confirms the review decision.
+  // Email delivery is best-effort and never rolls back the appointment decision.
+  const resendKey = process.env.RESEND_API_KEY;
+  const sender = process.env.LEADS_FROM_EMAIL;
+  if (resendKey && sender && appointment.guest_email) {
+    const approved = decision === "approve";
+    const startsLabel = new Date(appointment.starts_at).toLocaleString("en-GB", {
+      dateStyle: "full",
+      timeStyle: "short",
+      timeZone: appointment.timezone || "Africa/Lagos"
+    });
+    const message = approved
+      ? `Hello ${appointment.guest_name || "there"},
+
+Your Aderova consultation request has been approved.
+
+Service: ${appointment.title}
+Date and time: ${startsLabel} (${appointment.timezone || "Africa/Lagos"})
+${appointment.meeting_url ? `Meeting link: ${appointment.meeting_url}` : "Our team will share the meeting link with you before the session."}
+
+If you need to make a change, please reply to this email or contact us through https://aderova.online/contact.
+
+Aderova Digital`
+      : `Hello ${appointment.guest_name || "there"},
+
+Thank you for requesting a consultation with Aderova Digital. Unfortunately, we cannot accommodate the requested time.
+
+Please choose another available time at https://aderova.online/book or contact us at https://aderova.online/contact.
+
+Aderova Digital`;
+
+    try {
+      const response = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${resendKey}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          from: sender,
+          to: [appointment.guest_email],
+          subject: approved ? "Your Aderova consultation is approved" : "Update on your Aderova consultation request",
+          text: message
+        }),
+        signal: AbortSignal.timeout(8_000)
+      });
+      if (!response.ok) console.error("Booking review email delivery failed:", response.status);
+    } catch {
+      console.error("Booking review email delivery failed: network error");
+    }
+  }
+
   revalidatePath("/admin/appointments");
+  revalidatePath("/book");
 }
