@@ -27,6 +27,7 @@ export function BookingWidget() {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [note, setNote] = useState("");
+  const [consent, setConsent] = useState(false);
   const [timezone, setTimezone] = useState("Africa/Lagos");
 
   useEffect(() => {
@@ -79,7 +80,7 @@ export function BookingWidget() {
         if (active) { setError(reason instanceof Error ? reason.message : "Could not load available times."); setLoading(false); }
       });
     return () => { active = false; };
-  }, [serviceId, timeZoneKey(timezone)]);
+  }, [serviceId, timezone]);
 
   const dates = useMemo(() => Array.from(new Set(slots.map((slot) => localDate(slot.slot_start, slot.timezone)))), [slots]);
   const daySlots = useMemo(() => slots.filter((slot) => localDate(slot.slot_start, slot.timezone) === selectedDate), [slots, selectedDate]);
@@ -93,12 +94,12 @@ export function BookingWidget() {
       const response = await fetch("/api/bookings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ serviceId, name, email, phone, startsAt: selectedSlot, timezone, note, source: "website" })
+        body: JSON.stringify({ serviceId, name, email, phone, startsAt: selectedSlot, timezone, note, source: "website", consent })
       });
       const body = await response.json() as BookingResponse;
       if (!response.ok) throw new Error(body.error || "Your booking could not be completed.");
       setSuccess(body.message || "Your consultation request has been received.");
-      setName(""); setEmail(""); setPhone(""); setNote(""); setSelectedSlot("");
+      setName(""); setEmail(""); setPhone(""); setNote(""); setConsent(false); setSelectedSlot("");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Your booking could not be completed.");
     } finally { setSubmitting(false); }
@@ -122,7 +123,7 @@ export function BookingWidget() {
         <div><label htmlFor="booking-phone" className="mb-2 block text-sm font-bold">Phone / WhatsApp <span className="font-normal text-neutral-400">(optional)</span></label><input id="booking-phone" maxLength={40} autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} className="w-full rounded-xl border border-neutral-300 px-4 py-3 text-sm outline-none focus:border-[#e5232d]" placeholder="+234…"/></div>
         <div><label htmlFor="booking-note" className="mb-2 block text-sm font-bold">What would you like to discuss? <span className="font-normal text-neutral-400">(optional)</span></label><input id="booking-note" maxLength={2000} value={note} onChange={(event) => setNote(event.target.value)} className="w-full rounded-xl border border-neutral-300 px-4 py-3 text-sm outline-none focus:border-[#e5232d]" placeholder="A short note about your project"/></div>
       </div>
-      <div className="flex flex-col gap-3 border-t border-neutral-100 pt-6 sm:flex-row sm:items-center sm:justify-between"><p className="max-w-lg text-xs leading-6 text-neutral-500">Times are shown in {timezone}. By booking, you agree that Aderova may contact you about this consultation.</p><button type="submit" disabled={submitting || !selectedSlot} className="inline-flex items-center justify-center gap-2 rounded-full bg-[#e5232d] px-7 py-3.5 text-sm font-bold text-white transition hover:bg-[#c91c25] disabled:cursor-not-allowed disabled:opacity-50">{submitting && <LoaderCircle className="animate-spin" size={16}/>} {submitting ? "Submitting…" : "Book consultation"}</button></div>
+      <div className="flex flex-col gap-3 border-t border-neutral-100 pt-6 sm:flex-row sm:items-center sm:justify-between"><div className="max-w-lg"><label className="flex items-start gap-2 text-xs leading-6 text-neutral-600"><input type="checkbox" required checked={consent} onChange={(event) => setConsent(event.target.checked)} className="mt-1"/> I agree that Aderova Digital may contact me about this consultation. Times are shown in {timezone}.</label></div><button type="submit" disabled={submitting || !selectedSlot || !consent} className="inline-flex items-center justify-center gap-2 rounded-full bg-[#e5232d] px-7 py-3.5 text-sm font-bold text-white transition hover:bg-[#c91c25] disabled:cursor-not-allowed disabled:opacity-50">{submitting && <LoaderCircle className="animate-spin" size={16}/>} {submitting ? "Submitting…" : "Book consultation"}</button></div>
     </form>}
   </div>;
 }
