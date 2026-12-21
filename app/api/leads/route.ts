@@ -76,25 +76,30 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "We could not save your enquiry. Please try again." }, { status: 502 });
     }
 
-    const apiKey = process.env.RESEND_API_KEY;
-    const from = process.env.LEADS_FROM_EMAIL;
-    const to = process.env.LEADS_TO_EMAIL;
+    const recipient = process.env.LEADS_TO_EMAIL;
     let notificationSent = false;
-    if (apiKey && from && to) {
-      try {
-        const response = await fetch("https://api.resend.com/emails", {
-          method: "POST", headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
-          body: JSON.stringify({
-            from, to: [to], reply_to: email, subject: "New Aderova website enquiry — " + parsed.data.name,
-            text: ["Lead ID: " + lead.id, "Name: " + parsed.data.name, "Email: " + email, "Phone: " + (parsed.data.phone || "Not provided"),
-              "Country: " + (parsed.data.country || "Not provided"), "Business website: " + (parsed.data.businessWebsite || "Not provided"),
-              "Company: " + (parsed.data.company || "Not provided"), "Service: " + (parsed.data.service || "Not specified"),
-              "Budget: " + (parsed.data.budget || "Not specified"), "", "Project details:", parsed.data.message].join("\n")
-          }), cache: "no-store"
-        });
-        notificationSent = response.ok;
-        if (!response.ok) console.error("Lead notification delivery failed:", response.status);
-      } catch (error) { console.error("Lead notification request failed:", error); }
+    if (recipient) {
+      const emailText = ["Lead ID: " + lead.id, "Name: " + parsed.data.name, "Email: " + email, "Phone: " + (parsed.data.phone || "Not provided"),
+        "Country: " + (parsed.data.country || "Not provided"), "Business website: " + (parsed.data.businessWebsite || "Not provided"),
+        "Company: " + (parsed.data.company || "Not provided"), "Service: " + (parsed.data.service || "Not specified"),
+        "Budget: " + (parsed.data.budget || "Not specified"), "", "Project details:", parsed.data.message].join("\\n");
+      const { data: queued, error: queueError } = await supabase.from("lead_email_outbox").insert({
+        lead_id: lead.id,
+        recipient,
+        reply_to: email,
+        subject: "New Aderova website enquiry — " + parsed.data.name,
+        text_body: emailText
+      }).select("id,recipient,reply_to,subject,text_body,attempts").single();
+
+      if (queueError || !queued) {
+        console.error("Lead email queue insert failed:", queueError?.message || "No queue record returned");
+      } else {
+        const { deliverLeadEmail } = await import("@/lib/lead-email");
+        const delivery = await deliverLeadEmail(supabase, queued);
+        notificationSent = delivery.sent;
+      }
+    } else {
+      console.warn("Lead email queued delivery skipped: LEADS_TO_EMAIL is not configured.");
     }
     return NextResponse.json({ ok: true, leadId: lead.id, notificationSent }, { status: 201 });
   } catch {
