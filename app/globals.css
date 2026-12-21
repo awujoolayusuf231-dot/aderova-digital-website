@@ -242,3 +242,20 @@ button, input, select, textarea { font: inherit; }
 
 .pulse-public-finance{display:none!important}
 @media(max-width:760px){.pulse-public-card{min-width:0}}
+
+
+.pulse-public-card{min-width:0;background:#171717;color:#fff;overflow:hidden;border:1px solid #292929}
+.pulse-public-top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:22px 25px;border-bottom:1px solid #ffffff19}
+.pulse-public-top>div{display:grid;gap:6px}.pulse-public-top>div span,.pulse-public-window{font-size:8px;letter-spacing:.17em;font-weight:800;color:#ff777d}.pulse-public-top>div strong{font-size:15px}
+.pulse-public-live{display:flex;align-items:center;gap:7px;font-size:8px;font-weight:800;letter-spacing:.12em;color:#bcbcbc}.pulse-public-live i{width:6px;height:6px;border-radius:50%;background:#52c184}
+.pulse-public-window{padding:19px 25px 0;color:#aaa}
+.pulse-public-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:#ffffff15;margin-top:12px}
+.pulse-public-stats article{display:grid;grid-template-columns:18px 1fr;align-items:center;gap:6px 9px;padding:17px 20px;background:#1d1d1d}
+.pulse-public-stats article svg{color:#ff777d}.pulse-public-stats article span{font-size:9px;color:#aaa}.pulse-public-stats article strong{grid-column:2;font-size:25px;letter-spacing:-.06em}
+.pulse-public-note{padding:13px 20px 15px;color:#777;font-size:8px;line-height:1.6;border-top:1px solid #ffffff17}
+.pulse-public-link{display:flex;align-items:center;justify-content:space-between;padding:16px 22px;border-top:1px solid #ffffff1d;color:#fff;text-decoration:none;font-size:10px;font-weight:800}
+.pulse-public-link svg{color:#ff777d}
+.pulse-public-fallback{display:grid;grid-template-columns:.7fr 1.3fr;align-items:center;gap:20px;padding:34px 24px}
+.pulse-public-symbol{display:grid;place-items:center;width:clamp(80px,11vw,125px);aspect-ratio:1;border:1px solid #ffffff24;border-radius:50%;font-size:60px;font-weight:900;letter-spacing:-.1em;box-shadow:0 0 0 15px #ffffff06}.pulse-public-symbol span{color:#e5232d}
+.pulse-public-fallback p:first-child{font-size:8px;letter-spacing:.16em;color:#ff777d;font-weight:800}.pulse-public-fallback h3{font-size:clamp(26px,3vw,38px);line-height:.98;letter-spacing:-.06em;margin:12px 0}.pulse-public-fallback h3 em{font-style:normal;color:#ff777d}.pulse-public-fallback div>p:last-child{font-size:10px;line-height:1.7;color:#aaa}
+@media(max-width:760px){.pulse-public-top{padding:18px}.pulse-public-fallback{grid-template-columns:1fr;padding:22px}.pulse-public-symbol{width:65px;font-size:44px}.pulse-public-fallback h3{font-size:31px}.pulse-public-stats article{padding:13px}}
