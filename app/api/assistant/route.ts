@@ -115,9 +115,29 @@ export async function POST(request: Request) {
       ? "\n\nOWNER-APPROVED KNOWLEDGE BASE (follow these facts where relevant):\n" + knowledge
       : "");
 
-    const contents = parsed.data.messages.map((message) => ({
-      role: message.role === "assistant" ? "model" : "user",
-      parts: [{ text: message.content }]
+    // Gemini requires a user turn to start the conversation and a user turn to
+    // end each generateContent request. Merge adjacent turns with the same role
+    // because some chat clients send consecutive user or assistant messages.
+    const normalizedMessages: Array<{ role: "user" | "model"; text: string }> = [];
+    for (const message of parsed.data.messages) {
+      const role = message.role === "assistant" ? "model" : "user";
+      const previous = normalizedMessages[normalizedMessages.length - 1];
+      if (previous?.role === role) {
+        previous.text += "\\n\\n" + message.content;
+      } else {
+        normalizedMessages.push({ role, text: message.content });
+      }
+    }
+    while (normalizedMessages[0]?.role === "model") normalizedMessages.shift();
+    while (normalizedMessages[normalizedMessages.length - 1]?.role === "model") normalizedMessages.pop();
+
+    if (!normalizedMessages.length || normalizedMessages[normalizedMessages.length - 1]?.role !== "user") {
+      return NextResponse.json({ error: "Please send a new message to continue the conversation." }, { status: 400 });
+    }
+
+    const contents = normalizedMessages.map((message) => ({
+      role: message.role,
+      parts: [{ text: message.text }]
     }));
 
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
@@ -160,7 +180,9 @@ export async function POST(request: Request) {
     if (!response?.ok) {
       const status = response?.status || 502;
       const code = getProviderErrorCode(result);
-      console.error("Aderova Gemini provider error:", status, code);
+      // Log only provider metadata, not the prompt, API key, or customer content.
+      const providerMessage = (result.error?.message || "No provider message").slice(0, 500);
+      console.error("Aderova Gemini provider error:", status, code, providerMessage);
 
       if (status === 400 || status === 404) {
         return NextResponse.json({ error: "The assistant model configuration needs attention. Please contact our team." }, { status: 502 });
