@@ -82,7 +82,7 @@ export async function POST(request: Request) {
       const emailText = ["Lead ID: " + lead.id, "Name: " + parsed.data.name, "Email: " + email, "Phone: " + (parsed.data.phone || "Not provided"),
         "Country: " + (parsed.data.country || "Not provided"), "Business website: " + (parsed.data.businessWebsite || "Not provided"),
         "Company: " + (parsed.data.company || "Not provided"), "Service: " + (parsed.data.service || "Not specified"),
-        "Budget: " + (parsed.data.budget || "Not specified"), "", "Project details:", parsed.data.message].join("\\n");
+        "Budget: " + (parsed.data.budget || "Not specified"), "", "Project details:", parsed.data.message].join("\n");
       const { data: queued, error: queueError } = await supabase.from("lead_email_outbox").insert({
         lead_id: lead.id,
         recipient,
