@@ -8,7 +8,7 @@ const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Frida
 export default async function AppointmentsPage() {
   const supabase = await createSupabaseServerClient();
   const [{ data, error }, { data: services }, { data: availability }, { data: blocks }, { data: claimsData }] = await Promise.all([
-    supabase.from("appointments").select("id,title,starts_at,ends_at,timezone,meeting_url,notes,status,guest_name,guest_email,guest_phone,lead:leads(full_name,email,company)").order("starts_at", { ascending: true }).limit(100),
+    supabase.from("appointments").select("id,title,starts_at,ends_at,timezone,meeting_url,notes,status,guest_name,guest_email,guest_phone,booking_request_note,lead:leads(full_name,email,company)").order("starts_at", { ascending: true }).limit(100),
     supabase.from("booking_services").select("id,name,duration_minutes,buffer_minutes,requires_approval,is_active").order("display_order"),
     supabase.from("booking_availability").select("weekday,start_time,end_time,slot_interval_minutes,timezone,is_active").order("weekday"),
     supabase.from("booking_blocks").select("id,starts_at,ends_at,reason").gte("ends_at", new Date().toISOString()).order("starts_at").limit(20),
