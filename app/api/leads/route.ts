@@ -8,6 +8,9 @@ export const runtime = "nodejs";
 const leadSchema = z.object({
   name: z.string().trim().min(2).max(100),
   email: z.string().trim().email().max(254),
+  phone: z.string().trim().max(40).optional().default(""),
+  businessWebsite: z.string().trim().max(300).optional().default("").refine(value => !value || /^https?:\\/\\//i.test(value), "Enter a valid website URL."),
+  country: z.string().trim().max(80).optional().default(""),
   company: z.string().trim().max(120).optional().default(""),
   service: z.string().trim().max(100).optional().default(""),
   budget: z.string().trim().max(50).optional().default(""),
@@ -58,7 +61,9 @@ export async function POST(request: Request) {
     }
 
     const { data: lead, error: insertError } = await supabase.from("leads").insert({
-      full_name: parsed.data.name, email, company: parsed.data.company || null,
+      full_name: parsed.data.name, email, phone: parsed.data.phone || null,
+      company: parsed.data.company || null, website: parsed.data.businessWebsite || null,
+      country: parsed.data.country || null,
       service_interest: parsed.data.service ? [parsed.data.service] : [],
       budget_range: parsed.data.budget || null, message: parsed.data.message,
       source: "website", source_page: sourcePage,
@@ -81,7 +86,8 @@ export async function POST(request: Request) {
           method: "POST", headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
           body: JSON.stringify({
             from, to: [to], reply_to: email, subject: "New Aderova website enquiry — " + parsed.data.name,
-            text: ["Lead ID: " + lead.id, "Name: " + parsed.data.name, "Email: " + email,
+            text: ["Lead ID: " + lead.id, "Name: " + parsed.data.name, "Email: " + email, "Phone: " + (parsed.data.phone || "Not provided"),
+              "Country: " + (parsed.data.country || "Not provided"), "Business website: " + (parsed.data.businessWebsite || "Not provided"),
               "Company: " + (parsed.data.company || "Not provided"), "Service: " + (parsed.data.service || "Not specified"),
               "Budget: " + (parsed.data.budget || "Not specified"), "", "Project details:", parsed.data.message].join("\n")
           }), cache: "no-store"
