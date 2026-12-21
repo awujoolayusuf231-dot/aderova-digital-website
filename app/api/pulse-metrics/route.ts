@@ -13,7 +13,7 @@ export async function GET(request: Request) {
   try {
     const upstream = await fetch(endpoint, {
       method: "GET",
-      headers: { "x-aderova-site-token": token, Accept: "application/json" },
+      headers: { "x-aderova-site-token": token, Accept: "application/json", Origin: "https://aderova.online" },
       cache: "no-store",
       signal: AbortSignal.timeout(12000),
     });
