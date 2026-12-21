@@ -62,7 +62,7 @@ export async function POST(request: Request) {
       method: "POST",
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: process.env.OPENAI_MODEL || "gpt-6.3-astra",
+        model: process.env.OPENAI_MODEL || "gpt-4.1-mini",
         instructions: agencyKnowledge + (knowledge ? "\n\nOWNER-APPROVED KNOWLEDGE BASE (follow these facts where relevant):\n" + knowledge : ""),
         input: parsed.data.messages.map(message => ({ role: message.role, content: message.content })),
         max_output_tokens: 900,
