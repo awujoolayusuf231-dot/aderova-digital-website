@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight, CalendarDays, FileText, Inbox, MessageSquare, Users, Activity, BriefcaseBusiness, ShoppingCart } from "lucide-react";
+import { ArrowUpRight, CalendarDays, FileText, Inbox, MessageSquare, Users } from "lucide-react";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Dashboard" };
@@ -34,7 +34,7 @@ export default async function AdminDashboardPage() {
     supabase.from("staff_members").select("user_id", { count: "exact", head: true }),
     supabase.from("leads").select("id,full_name,email,phone,company,status,service_interest,created_at").order("created_at", { ascending: false }).limit(6),
     supabase.from("leads").select("id,full_name,email,phone,company,status,next_follow_up_date,assigned_to").not("next_follow_up_date", "is", null).order("next_follow_up_date", { ascending: true }).limit(8),
-    fetch(new URL("/api/pulse-metrics", process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : process.env.NEXT_PUBLIC_SITE_URL || "https://aderova.online"), { cache: "no-store", signal: AbortSignal.timeout(14000) }).catch(() => null)
+    process.env.ADEROVA_PULSE_METRICS_URL && process.env.ADEROVA_PULSE_METRICS_TOKEN ? fetch(process.env.ADEROVA_PULSE_METRICS_URL, { headers: { "x-aderova-site-token": process.env.ADEROVA_PULSE_METRICS_TOKEN, Origin: "https://aderova.online", Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(14000) }).catch(() => null) : Promise.resolve(null)
   ]);
 
   let pulse: PulseSummary | null = null;
