@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { syncConfirmedAppointment } from "@/lib/google-calendar";
 
 async function bookingAdminContext() {
   const supabase = await createSupabaseServerClient();
@@ -125,6 +126,15 @@ export async function reviewBookingRequest(formData: FormData) {
 
   if (error) throw new Error(error.message || "Booking request could not be updated.");
   if (!appointment) throw new Error("This booking request has already been reviewed or no longer exists.");
+
+  if (decision === "approve") {
+    try {
+      await syncConfirmedAppointment(appointment.id);
+    } catch {
+      // Keep the owner decision even if Google Calendar is temporarily unavailable.
+      console.error("Google Calendar sync deferred after appointment approval.");
+    }
+  }
 
   // Notify the visitor only after the database confirms the review decision.
   // Email delivery is best-effort and never rolls back the appointment decision.
