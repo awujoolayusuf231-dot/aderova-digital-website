@@ -113,7 +113,10 @@ export async function POST(request: Request) {
     // Accept either a bare model ID (gemini-...) or a resource-style value (models/gemini-...).
     // The REST endpoint below already supplies the /models/ path segment.
     const configuredModel = (process.env.GEMINI_MODEL || "gemini-3.8-flash").trim();
-    const model = configuredModel.replace(/^models\\//i, "").replace(/^\\/+|\\/+$/g, "");
+    let model = configuredModel;
+    if (model.toLowerCase().startsWith("models/")) model = model.slice("models/".length);
+    while (model.startsWith("/")) model = model.slice(1);
+    while (model.endsWith("/")) model = model.slice(0, -1);
     if (!model || model.includes("/")) {
       console.error("Aderova assistant configuration error: GEMINI_MODEL must be a model ID, optionally prefixed with models/.");
       return NextResponse.json({ error: "The assistant model configuration needs attention. Please contact our team." }, { status: 503 });
