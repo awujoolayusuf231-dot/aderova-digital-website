@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import { syncConfirmedAppointment } from "@/lib/google-calendar";
 
 export const runtime = "nodejs";
 
@@ -105,6 +106,15 @@ export async function POST(request: Request) {
     }
     const booking = Array.isArray(data) ? data[0] : data;
     const confirmed = booking.appointment_status === "confirmed";
+    if (confirmed) {
+      try {
+        await syncConfirmedAppointment(booking.appointment_id);
+      } catch {
+        // Calendar sync is best-effort; a valid booking must never be rolled back
+        // because a third-party calendar is unavailable.
+        console.error("Google Calendar sync deferred for a confirmed booking.");
+      }
+    }
     const startsLabel = new Date(booking.starts_at).toLocaleString("en-GB", {
       dateStyle: "full", timeStyle: "short", timeZone: parsed.data.timezone
     });

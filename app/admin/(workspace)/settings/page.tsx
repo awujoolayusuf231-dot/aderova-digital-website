@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { Activity, ArrowUpRight, BookOpen, Bot, BriefcaseBusiness, CheckCircle2, CircleAlert, Globe2, KeyRound, Mail, ShieldCheck, Users } from "lucide-react";
+import { Activity, ArrowUpRight, BookOpen, Bot, BriefcaseBusiness, CalendarDays, CheckCircle2, CircleAlert, Globe2, KeyRound, Mail, ShieldCheck, Users } from "lucide-react";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getCalendarConnection } from "@/lib/google-calendar";
 
 export const metadata = { title: "Settings" };
 
@@ -23,6 +24,11 @@ export default async function SettingsPage() {
   const aiReady = Boolean(process.env.OPENAI_API_KEY);
   const mailReady = Boolean(process.env.RESEND_API_KEY && process.env.LEADS_FROM_EMAIL);
   const pulseReady = Boolean(process.env.ADEROVA_PULSE_METRICS_URL && process.env.ADEROVA_PULSE_METRICS_TOKEN);
+  let calendarConnection: Awaited<ReturnType<typeof getCalendarConnection>> = null;
+  if (["owner", "admin"].includes(role)) {
+    try { calendarConnection = await getCalendarConnection(); } catch { calendarConnection = null; }
+  }
+  const calendarConfigured = Boolean(process.env.GOOGLE_CALENDAR_CLIENT_ID && process.env.GOOGLE_CALENDAR_CLIENT_SECRET && process.env.GOOGLE_CALENDAR_ENCRYPTION_KEY);
   
   return <div className="admin-page admin-settings-page">
     <div className="admin-page-heading"><div><span className="admin-kicker">WORKSPACE CONTROL CENTRE</span><h1>Settings<span>.</span></h1><p>Manage your account, integrations and the systems powering Aderova Digital.</p></div><span className="admin-count">OWNER WORKSPACE</span></div>
@@ -37,6 +43,7 @@ export default async function SettingsPage() {
       <article className="admin-settings-card"><div className="admin-settings-card-top"><div className="admin-settings-card-icon"><KeyRound size={19}/></div><Status ready={supabaseReady}/></div><span className="admin-kicker">DATABASE & AUTH</span><h3>Supabase</h3><p>Authentication, workspace records and client portal data.</p><small>Project: kovdlitaixdjvqxzyzlh · {serviceReady ? "Server access configured" : "Server access pending"}</small></article>
       <article className="admin-settings-card"><div className="admin-settings-card-top"><div className="admin-settings-card-icon"><Bot size={19}/></div><Status ready={aiReady} readyLabel="API key detected" pendingLabel="API key required"/></div><span className="admin-kicker">AI ASSISTANT</span><h3>OpenAI</h3><p>Power the website assistant with Aderova services, process guidance and approved knowledge articles.</p><small>{aiReady ? "Server-side credential detected. A live test is still required." : "Add OPENAI_API_KEY in Vercel to enable AI responses."}</small><a href="https://platform.openai.com/api-keys" target="_blank" rel="noreferrer">Manage API keys <ArrowUpRight size={14}/></a></article>
       <article className="admin-settings-card"><div className="admin-settings-card-top"><div className="admin-settings-card-icon"><Mail size={19}/></div><Status ready={mailReady}/></div><span className="admin-kicker">EMAIL DELIVERY</span><h3>Resend</h3><p>Lead notifications and transactional email delivery.</p><small>Requires RESEND_API_KEY and a verified sender address.</small></article>
+      <article className="admin-settings-card"><div className="admin-settings-card-top"><div className="admin-settings-card-icon"><CalendarDays size={19}/></div><Status ready={Boolean(calendarConnection)} readyLabel="Connected" pendingLabel={calendarConfigured ? "Not connected" : "Setup required"}/></div><span className="admin-kicker">CONSULTATION SCHEDULING</span><h3>Google Calendar</h3><p>Automatically add confirmed Aderova consultations to the connected Google Calendar and invite the client.</p><small>{calendarConnection ? `Connected account: ${calendarConnection.connected_email}` : "Requires Google OAuth credentials and a secure token encryption key in Vercel."}</small>{["owner", "admin"].includes(role) && <a href="/api/integrations/google-calendar/connect">{calendarConnection ? "Reconnect Google Calendar" : "Connect Google Calendar"} <ArrowUpRight size={14}/></a>}</article>
       <article className="admin-settings-card"><div className="admin-settings-card-top"><div className="admin-settings-card-icon"><BriefcaseBusiness size={19}/></div><Status ready={pulseReady} readyLabel="Server token configured" pendingLabel="Token setup required"/></div><span className="admin-kicker">BUSINESS INTELLIGENCE</span><h3>Aderova Pulse CRM</h3><p>Live aggregate CRM metrics are read through a restricted server-side Pulse endpoint. No customer names, emails or private records are exposed.</p><small>{pulseReady ? "Server-to-server endpoint and shared token are present. Live endpoint health is checked when dashboards load." : "Set ADEROVA_PULSE_METRICS_URL and ADEROVA_PULSE_METRICS_TOKEN in Vercel Preview."}</small><a href="https://aderovapulse.vercel.app" target="_blank" rel="noreferrer">Open Pulse CRM <ArrowUpRight size={14}/></a></article>
     </section>
     <div className="admin-settings-section-title"><div><span className="admin-kicker">03 / GOVERNANCE</span><h2>Knowledge & audit</h2></div></div>
