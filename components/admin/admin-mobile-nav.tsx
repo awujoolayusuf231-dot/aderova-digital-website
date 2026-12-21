@@ -7,7 +7,7 @@ import { Activity, BookOpen, BriefcaseBusiness, CalendarDays, FileText, Inbox, L
 
 const icons = { LayoutDashboard, Inbox, BriefcaseBusiness, ReceiptText, MessageSquare, MessageCircle, FileText, CalendarDays, BookOpen, UserRoundCog, Users, Activity, Settings };
 
-type Item = { href: string; label: string; icon: keyof typeof icons; exact?: boolean };
+type Item = { href: string; label: string; icon: string; exact?: boolean };
 
 export function AdminMobileNav({ items }: { items: Item[] }) {
   const [open, setOpen] = useState(false);
@@ -19,7 +19,7 @@ export function AdminMobileNav({ items }: { items: Item[] }) {
     {open && <div className="admin-mobile-overlay" onClick={() => setOpen(false)}>
       <nav className="admin-mobile-drawer" aria-label="Workspace navigation" onClick={event => event.stopPropagation()}>
         <div className="admin-mobile-drawer-head"><strong>Workspace menu</strong><button type="button" aria-label="Close menu" onClick={() => setOpen(false)}><X size={19}/></button></div>
-        {items.map(item => { const Icon = icons[item.icon]; const active = item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(item.href + "/"); return <Link key={item.href} href={item.href} onClick={() => setOpen(false)} className={active ? "admin-mobile-link active" : "admin-mobile-link"}><Icon size={18}/><span>{item.label}</span></Link>; })}
+        {items.map(item => { const Icon = icons[item.icon as keyof typeof icons]; const active = item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(item.href + "/"); return <Link key={item.href} href={item.href} onClick={() => setOpen(false)} className={active ? "admin-mobile-link active" : "admin-mobile-link"}>{Icon ? <Icon size={18}/> : null}<span>{item.label}</span></Link>; })}
       </nav>
     </div>}
   </>;
