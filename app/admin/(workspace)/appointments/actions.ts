@@ -191,3 +191,16 @@ Aderova Digital`;
   revalidatePath("/admin/appointments");
   revalidatePath("/book");
 }
+
+
+export async function retryCalendarSync(formData: FormData) {
+  const appointmentId = String(formData.get("appointmentId") || "").trim();
+  if (!/^[0-9a-f-]{36}$/i.test(appointmentId)) throw new Error("Invalid appointment reference.");
+  await bookingAdminContext();
+  try {
+    await syncConfirmedAppointment(appointmentId);
+  } catch {
+    throw new Error("Google Calendar sync could not be completed. Check the integration connection and try again.");
+  }
+  revalidatePath("/admin/appointments");
+}
