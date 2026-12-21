@@ -56,7 +56,7 @@ export async function GET(request: Request) {
       p_service_id: serviceId.data, p_from: from.data, p_days: days.data
     });
     if (servicesError || slotsError) {
-      console.error("Booking availability lookup failed:", servicesError?.code || slotsError?.code || "UNKNOWN");
+      console.error("Booking availability lookup failed:", slotsError?.code || "UNKNOWN");
       return NextResponse.json({ error: "Consultation availability is temporarily unavailable." }, { status: 503 });
     }
     return NextResponse.json({ services: services || [], slots: slots || [] }, {
