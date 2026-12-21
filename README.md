@@ -40,6 +40,9 @@ Required production settings:
 - `LEAD_IP_HASH_SECRET` (long random secret for privacy-preserving lead abuse controls)
 - `CRON_SECRET` (long random secret for scheduled lead email processing)
 - `OPENAI_API_KEY` (server-only secret for the website AI assistant)
+- `OPENAI_MODEL` (optional; defaults to `gpt-4.1-mini`)
+- `ADEROVA_PULSE_METRICS_URL=https://atdpobwfhzravvkcsdxc.supabase.co/functions/v1/agency-public-metrics`
+- `ADEROVA_PULSE_METRICS_TOKEN` (server-only shared secret; must match `ADEROVA_WEBSITE_METRICS_TOKEN` in Aderova Pulse Supabase Edge Function secrets)
 - `OPENAI_MODEL` (optional; defaults to `gpt-6.3-astra` in the assistant route)
 
 Optional lead email delivery:
@@ -61,3 +64,9 @@ npm run build
 
 ## Deployment
 Deploy to Vercel only after the public site, admin authentication, backend integrations, AI assistant, PWA, security checks and production build have been verified and the owner explicitly approves production deployment.
+
+
+## Aderova Pulse CRM metrics bridge
+The website reads only a small set of aggregate Pulse metrics through a server-side Next.js route. The Pulse Edge Function is restricted to requests from `https://aderova.online` and requires a shared secret header. It returns counts and currency-grouped totals only; customer names, email addresses, order numbers and lead records are never returned.
+
+Configure `ADEROVA_WEBSITE_METRICS_TOKEN` as a Supabase Edge Function secret in the Pulse project and configure the exact same random 32-byte token as `ADEROVA_PULSE_METRICS_TOKEN` in the Aderova Digital Vercel project. The public endpoint URL is `https://atdpobwfhzravvkcsdxc.supabase.co/functions/v1/agency-public-metrics`. Keep the token server-only; never use a `NEXT_PUBLIC_` name. After adding Vercel Preview variables, redeploy the Preview deployment.
