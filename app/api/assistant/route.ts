@@ -150,7 +150,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Please send a new message to continue the conversation." }, { status: 400 });
     }
 
-    const contents = normalizedMessages.map((message) => ({
+    const contents: Array<{ role: string; parts: Array<Record<string, unknown>> }> = normalizedMessages.map((message) => ({
       role: message.role,
       parts: [{ text: message.text }]
     }));
