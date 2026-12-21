@@ -13,7 +13,7 @@ function label(value: string) {
 export default async function AdminLeadsPage() {
   const supabase = await createSupabaseServerClient();
   const [{ data: leads, error }, { data: staff }, { data: claimsData }] = await Promise.all([
-    supabase.from("leads").select("id,full_name,email,phone,company,service_interest,budget_range,message,status,priority,assigned_to,source,created_at").order("created_at", { ascending: false }).limit(100),
+    supabase.from("leads").select("id,full_name,email,phone,company,website,country,service_interest,budget_range,message,status,priority,assigned_to,source,created_at").order("created_at", { ascending: false }).limit(100),
     supabase.from("staff_members").select("user_id,display_name,role").eq("is_active", true).order("display_name"),
     supabase.auth.getClaims()
   ]);
@@ -28,7 +28,7 @@ export default async function AdminLeadsPage() {
         {error ? <div className="admin-empty"><strong>Could not load leads.</strong><p>{error.message}</p></div> : leads?.length ? (
           <div className="admin-table-wrap"><table className="admin-table admin-leads-table"><thead><tr><th>PROSPECT</th><th>SERVICE / BUDGET</th><th>MESSAGE</th><th>PIPELINE MANAGEMENT</th><th>DATE</th></tr></thead><tbody>{leads.map((lead) => (
             <tr key={lead.id}>
-              <td><strong>{lead.full_name}</strong><small>{lead.email}</small><small>{lead.company || lead.phone || "—"}</small></td>
+              <td><strong>{lead.full_name}</strong><small><a href={"mailto:"+lead.email}>{lead.email}</a></small><small>{lead.company || "Business not provided"}</small><small>{[lead.phone,lead.country].filter(Boolean).join(" · ") || "No phone or country"}</small>{lead.website ? <small><a href={lead.website} target="_blank" rel="noreferrer">Business website ↗</a></small> : null}</td>
               <td>{lead.service_interest?.join(", ") || "Not specified"}<small>{lead.budget_range || "Budget not provided"}</small></td>
               <td className="admin-message-cell">{lead.message || "—"}</td>
               <td className="admin-lead-controls">
