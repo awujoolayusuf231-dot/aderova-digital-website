@@ -12,6 +12,7 @@ const leadSchema = z.object({
   service: z.string().trim().max(100).optional().default(""),
   budget: z.string().trim().max(50).optional().default(""),
   message: z.string().trim().min(15).max(4000),
+  consent: z.literal(true),
   website: z.string().max(0).optional().default("")
 });
 
@@ -22,11 +23,12 @@ function getClientIp(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const contentLength = Number(request.headers.get("content-length") || 0);
-    if (contentLength > 16_000) return NextResponse.json({ error: "The submitted form is too large." }, { status: 413 });
-    const body: unknown = await request.json();
+    const rawBody = await request.text();
+    if (rawBody.length > 16_000) return NextResponse.json({ error: "The submitted form is too large." }, { status: 413 });
+    let body: unknown;
+    try { body = JSON.parse(rawBody); } catch { return NextResponse.json({ error: "Invalid request. Please try again." }, { status: 400 }); }
     const parsed = leadSchema.safeParse(body);
-    if (!parsed.success) return NextResponse.json({ error: "Please check the form fields and try again." }, { status: 400 });
+    if (!parsed.success) return NextResponse.json({ error: "Please check the form fields and consent box, then try again." }, { status: 400 });
     if (parsed.data.website) return NextResponse.json({ ok: true }, { status: 200 });
 
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
