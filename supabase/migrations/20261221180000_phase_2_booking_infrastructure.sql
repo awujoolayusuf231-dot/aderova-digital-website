@@ -155,7 +155,7 @@ begin
             select 1 from public.appointments a
              where a.status in ('requested','confirmed')
                and a.starts_at < v_slot_end + make_interval(mins => v_service.buffer_minutes)
-               and coalesce(a.ends_at, a.starts_at) > v_slot_start - make_interval(mins => v_service.buffer_minutes)
+               and coalesce(a.ends_at, a.starts_at) + make_interval(mins => coalesce((select bs.buffer_minutes from public.booking_services bs where bs.id = a.booking_service_id), 0)) > v_slot_start
           )
           and not exists (
             select 1 from public.booking_blocks b
@@ -234,6 +234,7 @@ begin
        and (p_starts_at at time zone a.timezone)::time >= a.start_time
        and (v_end at time zone a.timezone)::time <= a.end_time
        and a.timezone = v_timezone
+       and mod(extract(epoch from ((p_starts_at at time zone a.timezone)::time - a.start_time))::integer, a.slot_interval_minutes * 60) = 0
   ) then
     raise exception 'That time is outside the consultation schedule.';
   end if;
@@ -242,7 +243,7 @@ begin
     select 1 from public.appointments a
      where a.status in ('requested','confirmed')
        and a.starts_at < v_end + make_interval(mins => v_service.buffer_minutes)
-       and coalesce(a.ends_at,a.starts_at) > p_starts_at - make_interval(mins => v_service.buffer_minutes)
+       and coalesce(a.ends_at,a.starts_at) + make_interval(mins => coalesce((select bs.buffer_minutes from public.booking_services bs where bs.id = a.booking_service_id), 0)) > p_starts_at
   ) or exists (
     select 1 from public.booking_blocks b
      where b.starts_at < v_end and b.ends_at > p_starts_at
