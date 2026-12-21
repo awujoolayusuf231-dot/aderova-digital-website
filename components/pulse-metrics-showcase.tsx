@@ -15,12 +15,6 @@ type PulsePayload = {
 function formatNumber(value: number) {
   return new Intl.NumberFormat("en").format(value || 0);
 }
-function formatMoney(values: Record<string, number>) {
-  return Object.entries(values || {}).map(([currency, amount]) =>
-    new Intl.NumberFormat("en", { style: "currency", currency, maximumFractionDigits: 0 }).format(amount)
-  ).join(" · ") || "No recorded value yet";
-}
-
 export async function PulseMetricsShowcase() {
   const endpoint = process.env.ADEROVA_PULSE_METRICS_URL;
   const token = process.env.ADEROVA_PULSE_METRICS_TOKEN;
