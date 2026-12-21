@@ -145,3 +145,78 @@ export async function setKnowledgeAiApproval(formData: FormData) {
   if (error) throw new Error(error.message || "AI approval could not be updated.");
   revalidatePath("/admin/knowledge");
 }
+
+
+const PROJECT_STATUSES = ["planning", "in_progress", "on_hold", "review", "completed", "cancelled"] as const;
+async function projectManagerContext() {
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.auth.getClaims();
+  const claims = data?.claims as Record<string, unknown> | undefined;
+  const metadata = claims?.app_metadata as Record<string, unknown> | undefined;
+  const role = String(metadata?.role || "");
+  if (error || !claims || !["owner", "admin", "sales"].includes(role)) throw new Error("You are not authorised to manage client projects.");
+  return { supabase, userId: typeof claims.sub === "string" ? claims.sub : null };
+}
+
+export async function createClientProject(formData: FormData) {
+  const clientUserId = String(formData.get("clientUserId") || "").trim();
+  const name = String(formData.get("name") || "").trim();
+  const description = String(formData.get("description") || "").trim();
+  const dueDate = String(formData.get("dueDate") || "").trim() || null;
+  const startDate = String(formData.get("startDate") || "").trim() || null;
+  if (!/^[0-9a-f-]{36}$/i.test(clientUserId)) throw new Error("Choose an active client account.");
+  if (name.length < 3 || name.length > 160) throw new Error("Project name must be between 3 and 160 characters.");
+  if (description.length > 5000) throw new Error("Project description is too long.");
+  if (startDate && dueDate && dueDate < startDate) throw new Error("Due date cannot be before the start date.");
+  const { supabase, userId } = await projectManagerContext();
+  const { error } = await supabase.from("client_projects").insert({
+    client_user_id: clientUserId, name, description: description || null,
+    start_date: startDate, due_date: dueDate, created_by: userId
+  });
+  if (error) throw new Error(error.message || "Project could not be created.");
+  revalidatePath("/admin/projects");
+  revalidatePath("/portal");
+}
+
+export async function updateClientProject(formData: FormData) {
+  const id = String(formData.get("projectId") || "").trim();
+  const status = String(formData.get("status") || "");
+  const progressValue = Number(formData.get("progress"));
+  const dueDate = String(formData.get("dueDate") || "").trim() || null;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Error("Invalid project reference.");
+  if (!PROJECT_STATUSES.includes(status as (typeof PROJECT_STATUSES)[number])) throw new Error("Choose a valid project status.");
+  if (!Number.isInteger(progressValue) || progressValue < 0 || progressValue > 100) throw new Error("Progress must be between 0 and 100.");
+  const progress = status === "completed" ? 100 : progressValue;
+  const { supabase } = await projectManagerContext();
+  const { error } = await supabase.from("client_projects").update({ status, progress, due_date: dueDate }).eq("id", id);
+  if (error) throw new Error(error.message || "Project could not be updated.");
+  revalidatePath("/admin/projects");
+  revalidatePath("/portal");
+}
+
+export async function createProjectMilestone(formData: FormData) {
+  const projectId = String(formData.get("projectId") || "").trim();
+  const title = String(formData.get("title") || "").trim();
+  const description = String(formData.get("description") || "").trim();
+  const dueDate = String(formData.get("dueDate") || "").trim() || null;
+  if (!/^[0-9a-f-]{36}$/i.test(projectId)) throw new Error("Invalid project reference.");
+  if (title.length < 2 || title.length > 160) throw new Error("Milestone title must be between 2 and 160 characters.");
+  if (description.length > 3000) throw new Error("Milestone description is too long.");
+  const { supabase } = await projectManagerContext();
+  const { error } = await supabase.from("project_milestones").insert({ project_id: projectId, title, description: description || null, due_date: dueDate });
+  if (error) throw new Error(error.message || "Milestone could not be created.");
+  revalidatePath("/admin/projects");
+  revalidatePath("/portal");
+}
+
+export async function updateProjectMilestone(formData: FormData) {
+  const id = String(formData.get("milestoneId") || "").trim();
+  const status = String(formData.get("status") || "");
+  if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Error("Invalid milestone reference.");
+  if (!["upcoming", "in_progress", "completed", "blocked"].includes(status)) throw new Error("Choose a valid milestone status.");
+  const { supabase } = await projectManagerContext();
+  const { error } = await supabase.from("project_milestones").update({ status }).eq("id", id);
+  if (error) throw new Error(error.message || "Milestone could not be updated.");
+  revalidatePath("/admin/projects");
+  revalidatePath("/portal");
+}
