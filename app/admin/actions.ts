@@ -371,3 +371,40 @@ export async function updateClientConversationStatus(formData: FormData) {
   revalidatePath("/admin/messages");
   revalidatePath("/portal");
 }
+
+
+async function clientAccountManagerContext() {
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.auth.getClaims();
+  const claims = data?.claims as Record<string, unknown> | undefined;
+  const metadata = claims?.app_metadata as Record<string, unknown> | undefined;
+  const role = String(metadata?.role || "");
+  if (error || !claims || !["owner", "admin"].includes(role)) {
+    throw new Error("Only the platform owner or an admin can manage client accounts.");
+  }
+  return { supabase };
+}
+
+export async function updateClientAccount(formData: FormData) {
+  const userId = String(formData.get("userId") || "").trim();
+  const displayName = String(formData.get("displayName") || "").trim();
+  const companyName = String(formData.get("companyName") || "").trim();
+  const phone = String(formData.get("phone") || "").trim();
+  const status = String(formData.get("status") || "");
+  if (!/^[0-9a-f-]{36}$/i.test(userId)) throw new Error("Invalid client account reference.");
+  if (displayName.length < 2 || displayName.length > 120) throw new Error("Client name must be between 2 and 120 characters.");
+  if (companyName.length > 160 || phone.length > 40) throw new Error("Company name or phone number is too long.");
+  if (!["pending", "active", "suspended"].includes(status)) throw new Error("Choose a valid account status.");
+  const { supabase } = await clientAccountManagerContext();
+  const { error } = await supabase.from("client_profiles").update({
+    display_name: displayName,
+    company_name: companyName || null,
+    phone: phone || null,
+    status
+  }).eq("user_id", userId);
+  if (error) throw new Error(error.message || "Client account could not be updated.");
+  revalidatePath("/admin/clients");
+  revalidatePath("/admin/projects");
+  revalidatePath("/admin/invoices");
+  revalidatePath("/portal");
+}
