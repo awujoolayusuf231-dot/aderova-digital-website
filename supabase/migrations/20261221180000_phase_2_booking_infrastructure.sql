@@ -102,7 +102,7 @@ drop policy if exists "Staff manage booking blocks" on public.booking_blocks;
 create policy "Staff manage booking blocks"
   on public.booking_blocks for all to authenticated using (public.is_staff()) with check (public.is_staff());
 
-grant select on public.booking_services, public.booking_availability to anon, authenticated;
+grant select on public.booking_services, public.booking_availability to anon, authenticated;\ngrant all on public.booking_services, public.booking_availability, public.booking_blocks to service_role;
 grant insert, update, delete on public.booking_services, public.booking_availability, public.booking_blocks to authenticated;
 grant select on public.booking_blocks to authenticated;
 
