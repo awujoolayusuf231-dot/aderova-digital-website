@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowDown, ArrowRight, ArrowUpRight, Check, Code2, LineChart, ShoppingBag, Sparkles, Target, Workflow, Bot } from "lucide-react";
+import { PulseMetricsShowcase } from "@/components/pulse-metrics-showcase";
 
 const services = [
   { number: "01", icon: Code2, title: "Websites & digital products", text: "Digital experiences that make your business easier to trust, use and choose." },
@@ -35,6 +36,7 @@ export default function HomePage() {
     <section className="container py-20 md:py-28">
       <div className="grid gap-12 lg:grid-cols-[.85fr_1.15fr] lg:items-center">
         <div><span className="eyebrow">A clearer way to run your business</span><h2 className="section-title mt-6">Your CRM should create <span className="text-[#e5232d]">momentum.</span></h2><p className="mt-6 max-w-xl text-base leading-8 text-neutral-600">Aderova designs connected business systems that help teams capture enquiries, manage opportunities, organise client work and stay on top of every follow-up.</p><ul className="mt-7 grid gap-3 text-sm text-neutral-600"><li>✓ Lead pipeline and enquiry tracking</li><li>✓ Client, project and task visibility</li><li>✓ Follow-up reminders and reporting</li><li>✓ Workflow automation and AI-ready processes</li></ul><Link href="/services" className="btn btn-red mt-9">Explore CRM & automation <ArrowUpRight size={16}/></Link></div>
+        <PulseMetricsShowcase />
         <a href="https://aderovapulse.vercel.app" target="_blank" rel="noreferrer" className="crm-live-card">
           <div className="crm-live-card-top"><div><span>ADEROVA BUSINESS SYSTEMS</span><strong>Pulse CRM</strong></div><span className="crm-live-indicator"><i/> WORKSPACE</span></div>
           <div className="crm-live-card-body"><div className="crm-live-symbol">P<span>.</span></div><div><p className="crm-live-kicker">ONE CONNECTED VIEW</p><h3>Every lead.<br/>Every follow-up.<br/><em>Moving forward.</em></h3><p className="crm-live-copy">Aderova Pulse brings your sales activity and customer relationships into one focused workspace.</p></div></div>
