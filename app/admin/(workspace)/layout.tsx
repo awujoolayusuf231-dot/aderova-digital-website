@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Activity, BookOpen, BriefcaseBusiness, CalendarDays, FileText, Inbox, LayoutDashboard, LogOut, MessageSquare, ReceiptText, Settings, Users } from "lucide-react";
+import { Activity, BookOpen, BriefcaseBusiness, CalendarDays, FileText, Inbox, LayoutDashboard, LogOut, MessageCircle, MessageSquare, ReceiptText, Settings, Users } from "lucide-react";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { signOutAdmin } from "@/app/admin/actions";
 import { AderovaLogo } from "@/components/aderova-logo";
@@ -12,6 +12,7 @@ const navigation = [
   { href: "/admin/projects", label: "Client projects", icon: BriefcaseBusiness },
   { href: "/admin/invoices", label: "Invoices & payments", icon: ReceiptText },
   { href: "/admin/conversations", label: "Conversations", icon: MessageSquare },
+  { href: "/admin/messages", label: "Client messages", icon: MessageCircle },
   { href: "/admin/proposals", label: "Proposals", icon: FileText },
   { href: "/admin/appointments", label: "Appointments", icon: CalendarDays },
   { href: "/admin/knowledge", label: "Knowledge base", icon: BookOpen },
