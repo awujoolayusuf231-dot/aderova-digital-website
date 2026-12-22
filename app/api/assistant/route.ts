@@ -128,7 +128,7 @@ export async function POST(request: Request) {
     }
     const systemInstruction = agencyKnowledge + (knowledge
       ? "\n\nOWNER-APPROVED KNOWLEDGE BASE (follow these facts where relevant):\n" + knowledge
-      : "") + `\n\nLIVE CONSULTATION BOOKING CAPABILITIES\nYou can use the provided tools to list active consultation services and check live available slots. When a visitor wants to book, collect their service, full name, email, preferred slot and timezone (phone and notes are optional). Check availability before preparing a booking. Use prepare_consultation_booking only when you have all required details and the visitor has chosen a slot. This tool only prepares a draft. Clearly tell the visitor that nothing is booked until they review the booking card and press its Confirm booking button. Never claim a booking is confirmed merely because a draft was prepared. Never invent service names or available times. If the visitor asks about rescheduling or cancelling, explain that the team must assist via https://aderova.online/contact for now.`;
+      : "") + `\n\nLIVE CONSULTATION BOOKING CAPABILITIES\nYou can use the provided tools to list active consultation services and check live available slots. When a visitor wants to book, collect their service, full name, email, preferred slot and timezone (phone and notes are optional). Check availability before preparing a booking. Use prepare_consultation_booking only when you have all required details and the visitor has chosen a slot. If a visitor expresses booking intent and has already supplied the service (or a clear service description), full name, valid email, preferred date, time and timezone, do not ask them to repeat those details. Call get_consultation_services, match the requested service to an active service, call check_consultation_availability for the requested date, then call prepare_consultation_booking using the exact matching slot_start and timezone returned by availability. If the service or exact time cannot be matched, explain the actual issue and offer available slots; do not pretend details are missing. Phone and notes are optional. This tool only prepares a draft. Clearly tell the visitor that nothing is booked until they review the booking card and press its Confirm booking button. Never claim a booking is confirmed merely because a draft was prepared. Never invent service names or available times. If the visitor asks about rescheduling or cancelling, explain that the team must assist via https://aderova.online/contact for now.`;
 
     // Gemini requires a user turn to start the conversation and a user turn to
     // end each generateContent request. Merge adjacent turns with the same role
@@ -138,7 +138,7 @@ export async function POST(request: Request) {
       const role = message.role === "assistant" ? "model" : "user";
       const previous = normalizedMessages[normalizedMessages.length - 1];
       if (previous?.role === role) {
-        previous.text += "\\n\\n" + message.content;
+        previous.text += "\n\n" + message.content;
       } else {
         normalizedMessages.push({ role, text: message.content });
       }
@@ -209,10 +209,11 @@ export async function POST(request: Request) {
     } = {};
     let answer = "";
     let pendingBooking: PendingBooking | undefined;
+    let lastBookingToolError: string | undefined;
 
-    // Execute at most three read/prepare tool rounds. The booking tool never
+    // Allow up to six read/prepare tool rounds. The booking tool never
     // writes an appointment; final creation remains behind the visitor's UI confirmation.
-    for (let round = 0; round < 4; round += 1) {
+    for (let round = 0; round < 6; round += 1) {
       for (let attempt = 0; attempt < 2; attempt += 1) {
         if (attempt > 0) await wait(700);
         const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(activeModel)}:generateContent`;
@@ -265,7 +266,7 @@ export async function POST(request: Request) {
         break;
       }
 
-      if (round === 3) {
+      if (round === 5) {
         answer = "I can help with that. Please continue by sharing the missing booking details, or use our booking page at https://aderova.online/book.";
         break;
       }
@@ -280,6 +281,8 @@ export async function POST(request: Request) {
           if (executed.pendingBooking) pendingBooking = executed.pendingBooking;
           functionResponses.push({ functionResponse: { name: functionName, response: executed.result } });
         } catch (toolError) {
+          lastBookingToolError = toolError instanceof Error ? toolError.message : "That booking action could not be completed.";
+          console.error("Aderova booking assistant tool failed:", functionName, lastBookingToolError);
           functionResponses.push({
             functionResponse: {
               name: functionName,
@@ -289,6 +292,10 @@ export async function POST(request: Request) {
         }
       }
       contents.push({ role: "user", parts: functionResponses });
+    }
+
+    if (!answer && pendingBooking) {
+      answer = "I have verified the consultation time and prepared your booking draft. Review the confirmation card below. Nothing is booked until you confirm.";
     }
 
     if (!answer) {
@@ -332,7 +339,9 @@ export async function POST(request: Request) {
     const claimsPreparedBooking = /\b(prepared|prepare|ready to confirm|confirm booking)\b/i.test(answer)
       && /\b(booking|consultation|session)\b/i.test(answer);
     if (claimsPreparedBooking && !pendingBooking) {
-      answer = "I haven't prepared a booking draft yet, so nothing is booked. I need to verify your selected consultation time against live availability first. Please share your preferred service, date and time, plus your full name and email address.";
+      answer = lastBookingToolError
+        ? "I have your booking details, but I could not prepare the confirmation card: " + lastBookingToolError + " Please choose another available time or try again."
+        : "I haven't prepared a booking draft yet, so nothing is booked. I need to verify your selected consultation time against live availability first. Please share your preferred service, date and time, plus your full name and email address.";
     }
 
     return NextResponse.json({
