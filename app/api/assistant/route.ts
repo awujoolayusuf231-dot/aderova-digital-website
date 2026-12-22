@@ -287,6 +287,36 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "The assistant couldn't generate a reply to that message. Please rephrase and try again." }, { status: 502 });
     }
 
+    // Recover the legacy/raw-HTML card format some model responses may emit.
+    // Never render model HTML. Extract only its proposed fields, then run the
+    // same server-side service + live-slot validation used by the booking tool.
+    const rawCard = answer.match(/<div\\b[^>]*class=["'][^"']*aderova-booking-card[^"']*["'][^>]*>/i)?.[0];
+    if (rawCard) {
+      const readCardAttribute = (attribute: string) =>
+        rawCard.match(new RegExp(attribute + '="([^"]*)"', "i"))?.[1] || "";
+      const cardArgs = {
+        serviceId: readCardAttribute("data-service-id"),
+        startsAt: readCardAttribute("data-starts-at"),
+        timezone: readCardAttribute("data-timezone"),
+        name: readCardAttribute("data-name"),
+        email: readCardAttribute("data-email")
+      };
+      if (!pendingBooking) {
+        try {
+          const recovered = await executeBookingAssistantTool("prepare_consultation_booking", cardArgs);
+          pendingBooking = recovered.pendingBooking;
+        } catch (bookingError) {
+          answer = bookingError instanceof Error
+            ? bookingError.message
+            : "I couldn't verify that consultation time. Please check availability and try again.";
+        }
+      }
+      answer = answer.replace(/<div\\b[^>]*class=["'][^"']*aderova-booking-card[^"']*["'][^>]*>[\\s\\S]*?<\\/div>/i, "").trim();
+      if (pendingBooking) {
+        answer = "I've checked the live availability and prepared your consultation draft. Review the booking card below. Nothing is booked until you confirm.";
+      }
+    }
+
     // Never let model-generated prose claim a booking draft exists unless the
     // server-side availability check actually produced the structured draft.
     const claimsPreparedBooking = /\b(prepared|prepare|ready to confirm|confirm booking)\b/i.test(answer)
