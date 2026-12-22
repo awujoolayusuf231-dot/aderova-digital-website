@@ -10,7 +10,7 @@ export function SiteHeader() {
     <div className="container flex h-[78px] items-center justify-between">
       <AderovaLogo />
       <nav className="hidden items-center gap-9 md:flex" aria-label="Main navigation">{links.map(link => <Link key={link.href} href={link.href} className="text-[13px] font-semibold text-neutral-600 transition hover:text-[#D91F2A]">{link.label}</Link>)}</nav>
-      <Link href="/contact" className="btn btn-dark hidden min-h-[46px] md:inline-flex">Start a project <ArrowUpRight size={16}/></Link>
+      <Link href="/contact" className="btn btn-dark desktop-project-cta min-h-[46px]">Start a project <ArrowUpRight size={16}/></Link>
       <div className="flex items-center gap-2 md:hidden">
         <Link href="/contact" aria-label="Start a project" title="Start a project" className="grid h-11 w-11 place-items-center bg-[#D91F2A] text-white transition hover:bg-[#b91c25]"><ArrowUpRight size={19}/></Link>
         <button className="grid h-11 w-11 place-items-center border border-black/10" onClick={() => setOpen(!open)} aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open}>{open ? <X/> : <Menu/>}</button>
