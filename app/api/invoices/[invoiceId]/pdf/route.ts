@@ -14,7 +14,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ inv
   if (authError || !claims?.sub) return NextResponse.json({ error: "Sign in to access this invoice." }, { status: 401 });
   const role = String((claims.app_metadata as Record<string, unknown> | undefined)?.role || "");
   const { data: invoice, error } = await supabase.from("client_invoices")
-    .select("id,invoice_number,title,description,currency,subtotal,tax_amount,total_amount,amount_paid,status,issue_date,due_date,client:client_profiles(display_name,company_name)")
+    .select("id,client_user_id,invoice_number,title,description,currency,subtotal,tax_amount,total_amount,amount_paid,status,issue_date,due_date,client:client_profiles(display_name,company_name)")
     .eq("id", invoiceId).neq("status", "draft").maybeSingle();
   if (error || !invoice) return NextResponse.json({ error: "Invoice not found or access denied." }, { status: 404 });
   if (!["owner", "admin", "sales", "support"].includes(role) && invoice.client_user_id !== claims.sub) {
