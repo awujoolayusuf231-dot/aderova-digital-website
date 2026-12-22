@@ -287,7 +287,18 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "The assistant couldn't generate a reply to that message. Please rephrase and try again." }, { status: 502 });
     }
 
-    return NextResponse.json({ answer, ...(pendingBooking ? { pendingBooking } : {}) });
+    // Never let model-generated prose claim a booking draft exists unless the
+    // server-side availability check actually produced the structured draft.
+    const claimsPreparedBooking = /\b(prepared|prepare|ready to confirm|confirm booking)\b/i.test(answer)
+      && /\b(booking|consultation|session)\b/i.test(answer);
+    if (claimsPreparedBooking && !pendingBooking) {
+      answer = "I haven't prepared a booking draft yet, so nothing is booked. I need to verify your selected consultation time against live availability first. Please share your preferred service, date and time, plus your full name and email address.";
+    }
+
+    return NextResponse.json({
+      answer,
+      ...(pendingBooking ? { pendingBooking, bookingDraftReady: true } : { bookingDraftReady: false })
+    });
   } catch (error) {
     console.error("Aderova assistant request failed:", error instanceof Error ? error.name : "UNKNOWN");
     return NextResponse.json({ error: "The assistant is temporarily unavailable. Please try again or use our contact page." }, { status: 503 });
