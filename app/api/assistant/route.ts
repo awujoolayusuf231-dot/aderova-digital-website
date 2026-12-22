@@ -211,7 +211,7 @@ export async function POST(request: Request) {
     let pendingBooking: PendingBooking | undefined;
     let lastBookingToolError: string | undefined;
 
-    // Execute at most three read/prepare tool rounds. The booking tool never
+    // Allow up to six read/prepare tool rounds. The booking tool never
     // writes an appointment; final creation remains behind the visitor's UI confirmation.
     for (let round = 0; round < 6; round += 1) {
       for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -339,7 +339,9 @@ export async function POST(request: Request) {
     const claimsPreparedBooking = /\b(prepared|prepare|ready to confirm|confirm booking)\b/i.test(answer)
       && /\b(booking|consultation|session)\b/i.test(answer);
     if (claimsPreparedBooking && !pendingBooking) {
-      answer = "I haven't prepared a booking draft yet, so nothing is booked. I need to verify your selected consultation time against live availability first. Please share your preferred service, date and time, plus your full name and email address.";
+      answer = lastBookingToolError
+        ? "I have your booking details, but I could not prepare the confirmation card: " + lastBookingToolError + " Please choose another available time or try again."
+        : "I haven't prepared a booking draft yet, so nothing is booked. I need to verify your selected consultation time against live availability first. Please share your preferred service, date and time, plus your full name and email address.";
     }
 
     return NextResponse.json({
