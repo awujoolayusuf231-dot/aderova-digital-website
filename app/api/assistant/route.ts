@@ -155,7 +155,10 @@ export async function POST(request: Request) {
       parts: [{ text: message.text }]
     }));
 
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    // Use the configured model first, then a current lightweight stable model
+    // if Google temporarily returns capacity/rate-limit errors.
+    const fallbackModel = "gemini-3.5-flash-lite";
+    let activeModel = model;
     const tools = [{
       functionDeclarations: [
         {
@@ -212,6 +215,7 @@ export async function POST(request: Request) {
     for (let round = 0; round < 4; round += 1) {
       for (let attempt = 0; attempt < 2; attempt += 1) {
         if (attempt > 0) await wait(700);
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(activeModel)}:generateContent`;
         response = await fetch(endpoint, {
           method: "POST",
           headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
@@ -226,7 +230,13 @@ export async function POST(request: Request) {
         });
         const responseText = await response.text();
         try { result = JSON.parse(responseText) as typeof result; } catch { result = {}; }
-        if (response.ok || ![429, 500, 502, 503, 504].includes(response.status) || attempt === 1) break;
+        if (response.ok || ![429, 500, 502, 503, 504].includes(response.status)) break;
+        if (attempt === 0 && activeModel !== fallbackModel && [429, 503].includes(response.status)) {
+          console.warn("Aderova Gemini primary model is busy; retrying with fallback model.");
+          activeModel = fallbackModel;
+          continue;
+        }
+        if (attempt === 1) break;
       }
 
       if (!response?.ok) {
@@ -285,6 +295,36 @@ export async function POST(request: Request) {
       const blockReason = result.promptFeedback?.blockReason || result.candidates?.[0]?.finishReason || "EMPTY_RESPONSE";
       console.error("Aderova Gemini returned no text:", blockReason);
       return NextResponse.json({ error: "The assistant couldn't generate a reply to that message. Please rephrase and try again." }, { status: 502 });
+    }
+
+    // Recover the legacy/raw-HTML card format some model responses may emit.
+    // Never render model HTML. Extract only its proposed fields, then run the
+    // same server-side service + live-slot validation used by the booking tool.
+    const rawCard = answer.match(/<div\b[^>]*class=["'][^"']*aderova-booking-card[^"']*["'][^>]*>/i)?.[0];
+    if (rawCard) {
+      const readCardAttribute = (attribute: string) =>
+        rawCard.match(new RegExp(attribute + '="([^"]*)"', "i"))?.[1] || "";
+      const cardArgs = {
+        serviceId: readCardAttribute("data-service-id"),
+        startsAt: readCardAttribute("data-starts-at"),
+        timezone: readCardAttribute("data-timezone"),
+        name: readCardAttribute("data-name"),
+        email: readCardAttribute("data-email")
+      };
+      if (!pendingBooking) {
+        try {
+          const recovered = await executeBookingAssistantTool("prepare_consultation_booking", cardArgs);
+          pendingBooking = recovered.pendingBooking;
+        } catch (bookingError) {
+          answer = bookingError instanceof Error
+            ? bookingError.message
+            : "I couldn't verify that consultation time. Please check availability and try again.";
+        }
+      }
+      answer = answer.replace(/<div\b[^>]*class=["'][^"']*aderova-booking-card[^"']*["'][^>]*>[\s\\S]*?<\/div>/i, "").trim();
+      if (pendingBooking) {
+        answer = "I've checked the live availability and prepared your consultation draft. Review the booking card below. Nothing is booked until you confirm.";
+      }
     }
 
     // Never let model-generated prose claim a booking draft exists unless the
