@@ -314,18 +314,27 @@ export async function recordInvoicePayment(formData: FormData) {
   if (!/^[0-9a-f-]{36}$/i.test(invoiceId)) throw new Error("Invalid invoice reference.");
   if (!Number.isFinite(amountPaid) || amountPaid < 0 || !Number.isInteger(amountPaid*100)) throw new Error("Enter a valid paid amount.");
   if (paymentMethod.length > 80 || paymentReference.length > 160 || paymentNotes.length > 2000) throw new Error("Payment details exceed the allowed length.");
-  const { supabase } = await invoiceManagerContext();
-  const { data: invoice, error: fetchError } = await supabase.from("client_invoices").select("id,total_amount,status").eq("id", invoiceId).maybeSingle();
+  if (amountPaid <= 0) throw new Error("Enter a payment amount greater than zero.");
+  if (!paymentMethod) throw new Error("Enter the payment method.");
+  const { supabase, userId } = await invoiceManagerContext();
+  const { data: invoice, error: fetchError } = await supabase.from("client_invoices")
+    .select("id,total_amount,amount_paid,status").eq("id", invoiceId).maybeSingle();
   if (fetchError || !invoice) throw new Error("Invoice could not be found.");
   if (["draft", "pending_approval", "void"].includes(invoice.status)) throw new Error("Only owner-approved, issued invoices can receive payment records.");
-  if (amountPaid > Number(invoice.total_amount)) throw new Error("Amount paid cannot exceed the invoice total.");
-  const status = amountPaid === 0 ? "sent" : amountPaid === Number(invoice.total_amount) ? "paid" : "partially_paid";
-  const { error } = await supabase.from("client_invoices").update({
-    amount_paid: amountPaid, status, payment_method: paymentMethod || null,
-    payment_reference: paymentReference || null, payment_notes: paymentNotes || null,
-    paid_at: status === "paid" ? new Date().toISOString() : null
-  }).eq("id", invoiceId);
-  if (error) throw new Error(error.message || "Payment record could not be saved.");
+  const balance = Number(invoice.total_amount) - Number(invoice.amount_paid);
+  if (amountPaid > balance) throw new Error("Payment amount cannot exceed the remaining invoice balance.");
+  const { error } = await supabase.from("invoice_payment_transactions").insert({
+    invoice_id: invoiceId,
+    amount: amountPaid,
+    payment_method: paymentMethod,
+    payment_reference: paymentReference || null,
+    notes: paymentNotes || null,
+    recorded_by: userId
+  });
+  if (error) {
+    if (error.code === "23505") throw new Error("That payment reference has already been recorded for this invoice.");
+    throw new Error(error.message || "Payment record could not be saved.");
+  }
   revalidatePath("/admin/invoices");
   revalidatePath("/portal");
 }
