@@ -259,3 +259,8 @@ button, input, select, textarea { font: inherit; }
 .pulse-public-symbol{display:grid;place-items:center;width:clamp(80px,11vw,125px);aspect-ratio:1;border:1px solid #ffffff24;border-radius:50%;font-size:60px;font-weight:900;letter-spacing:-.1em;box-shadow:0 0 0 15px #ffffff06}.pulse-public-symbol span{color:#e5232d}
 .pulse-public-fallback p:first-child{font-size:8px;letter-spacing:.16em;color:#ff777d;font-weight:800}.pulse-public-fallback h3{font-size:clamp(26px,3vw,38px);line-height:.98;letter-spacing:-.06em;margin:12px 0}.pulse-public-fallback h3 em{font-style:normal;color:#ff777d}.pulse-public-fallback div>p:last-child{font-size:10px;line-height:1.7;color:#aaa}
 @media(max-width:760px){.pulse-public-top{padding:18px}.pulse-public-fallback{grid-template-columns:1fr;padding:22px}.pulse-public-symbol{width:65px;font-size:44px}.pulse-public-fallback h3{font-size:31px}.pulse-public-stats article{padding:13px}}
+
+/* Keep the desktop text CTA out of the mobile header. The base .btn rule sets display:inline-flex, so use an explicit responsive override. */
+@media (max-width: 767px) {
+  .desktop-project-cta { display: none !important; }
+}
