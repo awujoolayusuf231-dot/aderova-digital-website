@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Bot, CalendarDays, CheckCircle2, Clock3, LoaderCircle, MessageCircle, Send, X } from "lucide-react";
 
@@ -40,6 +40,15 @@ export function ChatLauncher() {
   const [error, setError] = useState("");
   const [pendingBooking, setPendingBooking] = useState<PendingBooking | null>(null);
   const [contactConsent, setContactConsent] = useState(false);
+  const conversationRef = useRef<HTMLDivElement>(null);
+
+  // On phones, the booking card can be taller than the visible chat area.
+  // Move the conversation viewport to the newest content when a reply or card arrives.
+  useEffect(() => {
+    const viewport = conversationRef.current;
+    if (!viewport) return;
+    viewport.scrollTo({ top: viewport.scrollHeight, behavior: pendingBooking ? "smooth" : "auto" });
+  }, [messages, pendingBooking, busy, error]);
 
   async function sendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -122,7 +131,7 @@ export function ChatLauncher() {
         <div className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-full bg-[#e5232d]"><Bot size={20}/></span><div><p className="text-sm font-black">Aderova Assistant</p><p className="mt-1 text-[10px] text-white/55">Digital growth, made clearer</p></div></div>
         <button onClick={() => setOpen(false)} aria-label="Close assistant" className="p-2 text-white/70 hover:text-white"><X size={18}/></button>
       </header>
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-[#f8f7f5] p-3 sm:p-4" aria-live="polite">
+      <div ref={conversationRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-[#f8f7f5] p-3 sm:p-4" aria-live="polite">
         {messages.map((message, index) => <div key={index} className={message.role === "user" ? "ml-8 rounded-2xl rounded-br-sm bg-[#e5232d] px-3 py-3 text-xs leading-6 text-white" : "mr-5 whitespace-pre-wrap rounded-2xl rounded-bl-sm border border-black/5 bg-white px-3 py-3 text-xs leading-6 text-neutral-700"}>{message.content}</div>)}
         {busy && <div className="mr-5 flex items-center gap-2 rounded-2xl bg-white px-3 py-3 text-xs text-neutral-500"><LoaderCircle size={15} className="animate-spin"/> Thinking through that…</div>}
         {pendingBooking && <div className="rounded-2xl border border-[#e5232d]/25 bg-white p-4 shadow-sm">
