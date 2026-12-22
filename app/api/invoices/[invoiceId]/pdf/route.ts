@@ -24,7 +24,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ inv
     .select("amount,payment_method,payment_reference,created_at").eq("invoice_id", invoiceId).order("created_at", { ascending: true });
   const client = Array.isArray(invoice.client) ? invoice.client[0] : invoice.client;
   const pdf = createInvoicePdf({ ...invoice, client, payments: payments || [] });
-  return new NextResponse(pdf, { headers: {
+  const body = new ArrayBuffer(pdf.byteLength);
+  new Uint8Array(body).set(pdf);
+  return new NextResponse(body, { headers: {
     "Content-Type": "application/pdf",
     "Content-Disposition": 'attachment; filename="' + invoice.invoice_number.replace(/[^a-zA-Z0-9_-]/g, "-") + '.pdf"',
     "Cache-Control": "private, no-store, max-age=0",
