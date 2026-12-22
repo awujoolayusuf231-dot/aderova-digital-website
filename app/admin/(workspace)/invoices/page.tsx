@@ -5,8 +5,9 @@ function money(value:number,currency:string){try{return new Intl.NumberFormat("e
 export default async function InvoicesPage(){
  const supabase=await createSupabaseServerClient();
  const {data:authData}=await supabase.auth.getClaims();
- const currentRole=String((authData?.claims as Record<string,unknown>|undefined)?.app_metadata && ((authData?.claims as Record<string,unknown>).app_metadata as Record<string,unknown>).role || "");
- const isOwner=currentRole==="owner";
+ const claims=authData?.claims as Record<string,unknown>|undefined;
+ const appMetadata=claims?.app_metadata as Record<string,unknown>|undefined;
+ const isOwner=String(appMetadata?.role||"")==="owner";
  const [{data:clients,error:clientError},{data:projects},{data:invoices,error}]=await Promise.all([
   supabase.from("client_profiles").select("user_id,display_name,company_name").eq("status","active").order("display_name"),
   supabase.from("client_projects").select("id,name,client_user_id").order("created_at",{ascending:false}),
