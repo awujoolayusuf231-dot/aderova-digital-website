@@ -255,7 +255,7 @@ async function invoiceManagerContext() {
   if (error || !claims || !["owner", "admin", "sales"].includes(role)) {
     throw new Error("You are not authorised to manage invoices.");
   }
-  return { supabase, userId: typeof claims.sub === "string" ? claims.sub : null };
+  return { supabase, userId: typeof claims.sub === "string" ? claims.sub : null, role };
 }
 
 export async function createClientInvoice(formData: FormData) {
@@ -279,7 +279,7 @@ export async function createClientInvoice(formData: FormData) {
   if (!Number.isFinite(subtotal) || subtotal <= 0 || subtotal > 999999999999) throw new Error("Enter a valid invoice amount.");
   if (!Number.isFinite(taxAmount) || taxAmount < 0 || taxAmount > 999999999999 || !Number.isInteger(subtotal*100) || !Number.isInteger(taxAmount*100)) throw new Error("Enter valid amounts with no more than two decimal places.");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(issueDate) || (dueDate && (!/^\d{4}-\d{2}-\d{2}$/.test(dueDate) || dueDate < issueDate))) throw new Error("Check the invoice and due dates.");
-  if (!["draft", "sent"].includes(status)) throw new Error("Choose draft or sent.");
+  if (!["draft", "pending_approval"].includes(status)) throw new Error("Choose draft or submit for owner approval.");
   const { supabase, userId } = await invoiceManagerContext();
   const payload = { client_user_id: clientUserId, project_id: projectIdValue || null, invoice_number: invoiceNumber, title, description: description || null, currency, subtotal, tax_amount: taxAmount, issue_date: issueDate, due_date: dueDate, status, issued_by: userId };
   const { error } = await supabase.from("client_invoices").insert(payload);
@@ -287,6 +287,20 @@ export async function createClientInvoice(formData: FormData) {
     if (error.code === "23505") throw new Error("That invoice number already exists.");
     throw new Error(error.message || "Invoice could not be created.");
   }
+  revalidatePath("/admin/invoices");
+  revalidatePath("/portal");
+}
+
+export async function approveClientInvoice(formData: FormData) {
+  const invoiceId = String(formData.get("invoiceId") || "").trim();
+  if (!/^[0-9a-f-]{36}$/i.test(invoiceId)) throw new Error("Invalid invoice reference.");
+  const { supabase, userId, role } = await invoiceManagerContext();
+  if (role !== "owner") throw new Error("Only the platform owner can approve and issue invoices.");
+  const { data: invoice, error: fetchError } = await supabase.from("client_invoices").select("id,status").eq("id", invoiceId).maybeSingle();
+  if (fetchError || !invoice) throw new Error("Invoice could not be found.");
+  if (invoice.status !== "pending_approval") throw new Error("Only invoices awaiting owner approval can be issued.");
+  const { error } = await supabase.from("client_invoices").update({ status: "sent", approved_by: userId, approved_at: new Date().toISOString() }).eq("id", invoiceId).eq("status", "pending_approval");
+  if (error) throw new Error(error.message || "Invoice approval failed.");
   revalidatePath("/admin/invoices");
   revalidatePath("/portal");
 }
