@@ -17,7 +17,7 @@ type PendingBooking = {
   timezone: string;
   note: string;
 };
-type AssistantResponse = { answer?: string; error?: string; pendingBooking?: PendingBooking };
+type AssistantResponse = { answer?: string; error?: string; pendingBooking?: PendingBooking; bookingDraftReady?: boolean };
 
 const welcome: ChatMessage = {
   role: "assistant",
@@ -62,11 +62,18 @@ export function ChatLauncher() {
       });
       const data = await response.json() as AssistantResponse;
       if (!response.ok) throw new Error(data.error || "The assistant could not reply.");
-      setMessages(current => [...current, { role: "assistant", content: data.answer || "I couldn't prepare a reply. Please try again." }]);
-      if (data.pendingBooking) {
-        setPendingBooking(data.pendingBooking);
-        setContactConsent(false);
-      }
+      // Render the confirmation card only from the server-validated draft.
+      const draft = data.bookingDraftReady === true && data.pendingBooking
+        ? data.pendingBooking
+        : null;
+      setPendingBooking(draft);
+      setContactConsent(false);
+      setMessages(current => [...current, {
+        role: "assistant",
+        content: data.answer || (draft
+          ? "Your consultation draft is ready. Review the booking card below to confirm."
+          : "I couldn't prepare a booking draft yet. Please check the details and try again.")
+      }]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Please try again.");
     } finally {
