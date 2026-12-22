@@ -155,7 +155,10 @@ export async function POST(request: Request) {
       parts: [{ text: message.text }]
     }));
 
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    // Use the configured model first, then a current lightweight stable model
+    // if Google temporarily returns capacity/rate-limit errors.
+    const fallbackModel = "gemini-3.5-flash-lite";
+    let activeModel = model;
     const tools = [{
       functionDeclarations: [
         {
@@ -212,6 +215,7 @@ export async function POST(request: Request) {
     for (let round = 0; round < 4; round += 1) {
       for (let attempt = 0; attempt < 2; attempt += 1) {
         if (attempt > 0) await wait(700);
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(activeModel)}:generateContent`;
         response = await fetch(endpoint, {
           method: "POST",
           headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
@@ -226,7 +230,13 @@ export async function POST(request: Request) {
         });
         const responseText = await response.text();
         try { result = JSON.parse(responseText) as typeof result; } catch { result = {}; }
-        if (response.ok || ![429, 500, 502, 503, 504].includes(response.status) || attempt === 1) break;
+        if (response.ok || ![429, 500, 502, 503, 504].includes(response.status)) break;
+        if (attempt === 0 && activeModel !== fallbackModel && [429, 503].includes(response.status)) {
+          console.warn("Aderova Gemini primary model is busy; retrying with fallback model.");
+          activeModel = fallbackModel;
+          continue;
+        }
+        if (attempt === 1) break;
       }
 
       if (!response?.ok) {
