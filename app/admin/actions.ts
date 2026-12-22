@@ -317,7 +317,7 @@ export async function recordInvoicePayment(formData: FormData) {
   const { supabase } = await invoiceManagerContext();
   const { data: invoice, error: fetchError } = await supabase.from("client_invoices").select("id,total_amount,status").eq("id", invoiceId).maybeSingle();
   if (fetchError || !invoice) throw new Error("Invoice could not be found.");
-  if (["draft", "void"].includes(invoice.status)) throw new Error("Only issued invoices can receive payment records.");
+  if (["draft", "pending_approval", "void"].includes(invoice.status)) throw new Error("Only owner-approved, issued invoices can receive payment records.");
   if (amountPaid > Number(invoice.total_amount)) throw new Error("Amount paid cannot exceed the invoice total.");
   const status = amountPaid === 0 ? "sent" : amountPaid === Number(invoice.total_amount) ? "paid" : "partially_paid";
   const { error } = await supabase.from("client_invoices").update({
