@@ -290,7 +290,7 @@ export async function POST(request: Request) {
     // Recover the legacy/raw-HTML card format some model responses may emit.
     // Never render model HTML. Extract only its proposed fields, then run the
     // same server-side service + live-slot validation used by the booking tool.
-    const rawCard = answer.match(/<div\\b[^>]*class=["'][^"']*aderova-booking-card[^"']*["'][^>]*>/i)?.[0];
+    const rawCard = answer.match(/<div\b[^>]*class=["'][^"']*aderova-booking-card[^"']*["'][^>]*>/i)?.[0];
     if (rawCard) {
       const readCardAttribute = (attribute: string) =>
         rawCard.match(new RegExp(attribute + '="([^"]*)"', "i"))?.[1] || "";
@@ -311,7 +311,7 @@ export async function POST(request: Request) {
             : "I couldn't verify that consultation time. Please check availability and try again.";
         }
       }
-      answer = answer.replace(/<div\\b[^>]*class=["'][^"']*aderova-booking-card[^"']*["'][^>]*>[\\s\\S]*?<\\/div>/i, "").trim();
+      answer = answer.replace(/<div\b[^>]*class=["'][^"']*aderova-booking-card[^"']*["'][^>]*>[\s\\S]*?<\/div>/i, "").trim();
       if (pendingBooking) {
         answer = "I've checked the live availability and prepared your consultation draft. Review the booking card below. Nothing is booked until you confirm.";
       }
