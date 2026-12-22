@@ -18,6 +18,9 @@ export default async function InvoicesPage(){
  const {data:paymentTransactions}=invoiceIds.length
   ? await supabase.from("invoice_payment_transactions").select("id,invoice_id,amount,payment_method,payment_reference,notes,created_at").in("invoice_id",invoiceIds).order("created_at",{ascending:false})
   : {data:[]};
+ const {data:deliveryRecords}=invoiceIds.length
+  ? await supabase.from("invoice_delivery_outbox").select("id,invoice_id,recipient,status,attempts,last_error,sent_at,created_at").in("invoice_id",invoiceIds).order("created_at",{ascending:false})
+  : {data:[]};
  const outstanding=(invoices||[]).filter(i=>!["paid","void","draft"].includes(i.status)).reduce((sum,i)=>sum+Number(i.total_amount)-Number(i.amount_paid),0);
  return <div className="admin-page"><div className="admin-page-heading"><div><span className="admin-kicker">BILLING & ACCOUNTS</span><h1>Client invoices<span>.</span></h1><p>Create invoices, record payments and keep each client’s account history in one place.</p></div><span className="admin-count">{invoices?.length||0} invoices</span></div>
  <div className="admin-invoice-summary"><article><span>INVOICES</span><strong>{invoices?.length||0}</strong></article><article><span>OUTSTANDING BALANCE</span><strong>{money(outstanding,"NGN")}</strong></article><article><span>PAID</span><strong>{(invoices||[]).filter(i=>i.status==="paid").length}</strong></article></div>
